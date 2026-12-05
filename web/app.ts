@@ -124,6 +124,10 @@ let toastTimer:number|undefined;
 const tripButton=byId('trip-settings'), tripDialog=byId('trip-dialog') as HTMLDialogElement;
 const fuelOn=byId('trip-fuel-on') as HTMLInputElement, timeOn=byId('trip-time-on') as HTMLInputElement;
 const fuelRate=byId('trip-fuel-rate') as HTMLInputElement, speed=byId('trip-speed') as HTMLInputElement;
+const tripKeys=['fuel','speed'] as const;
+const tripFields={fuel:{toggle:fuelOn,input:fuelRate},speed:{toggle:timeOn,input:speed}};
+type TripPreferences=Record<typeof tripKeys[number],{enabled:boolean,value:string}>;
+let appliedTrip:TripPreferences={fuel:{enabled:false,value:''},speed:{enabled:false,value:''}};
 const tripNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:2});
 function positiveDecimal(raw:string){
  const value=raw.trim().replace(',','.');
@@ -131,18 +135,33 @@ function positiveDecimal(raw:string){
  const n=Number(value);
  return n>0&&Number.isFinite(n)?n:null;
 }
-function updateTrip(){
- const fuel=fuelOn.checked?positiveDecimal(fuelRate.value):null;
- const velocity=timeOn.checked?positiveDecimal(speed.value):null;
- fuelRate.disabled=!fuelOn.checked;speed.disabled=!timeOn.checked;
- tripButton.dataset.active=String(fuelOn.checked||timeOn.checked);
- for(const [input,enabled,value] of [[fuelRate,fuelOn.checked,fuel],[speed,timeOn.checked,velocity]] as const){
-  if(enabled&&value===null&&input.value.trim())input.setAttribute('aria-invalid','true');
+function reviewTripDraft(submitting=false){
+ let invalid:HTMLInputElement|undefined;
+ for(const key of tripKeys){
+  const {toggle,input}=tripFields[key];
+  input.disabled=!toggle.checked;
+  const bad=toggle.checked&&positiveDecimal(input.value)===null;
+  if(bad&&(submitting||input.value.trim()))input.setAttribute('aria-invalid','true');
   else input.removeAttribute('aria-invalid');
+  if(bad&&!invalid)invalid=input;
  }
  const hint=byId('trip-hint');
- hint.hidden=!(fuelOn.checked&&fuel===null||timeOn.checked&&velocity===null);
- hint.textContent=hint.hidden?'':'Введи число больше нуля.';
+ hint.hidden=!invalid;
+ hint.textContent=invalid?'Введи число больше нуля.':'';
+ return invalid;
+}
+function resetTripDraft(){
+ for(const key of tripKeys){
+  const {toggle,input}=tripFields[key];
+  toggle.checked=appliedTrip[key].enabled;
+  input.value=appliedTrip[key].value;
+ }
+ reviewTripDraft();
+}
+function updateTrip(){
+ const fuel=appliedTrip.fuel.enabled?positiveDecimal(appliedTrip.fuel.value):null;
+ const velocity=appliedTrip.speed.enabled?positiveDecimal(appliedTrip.speed.value):null;
+ tripButton.dataset.active=String(appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
  const km=snapshot?snapshot.distanceM/1000:null;
  const liters=km!==null&&fuel!==null?km*fuel/100:null;
  const minutes=km!==null&&velocity!==null?km/velocity*60:null;
@@ -156,11 +175,25 @@ function updateTrip(){
  }
  byId('trip-summary').hidden=fuelRow.hidden&&timeRow.hidden;
 }
-tripButton.onclick=()=>{tripDialog.showModal();tripButton.setAttribute('aria-expanded','true')};
-tripDialog.addEventListener('close',()=>{tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
-for(const checkbox of [fuelOn,timeOn])checkbox.addEventListener('change',updateTrip);
-for(const field of [fuelRate,speed])field.addEventListener('input',updateTrip);
-byId('trip-reset').onclick=()=>{fuelOn.checked=false;timeOn.checked=false;updateTrip();tripButton.focus({preventScroll:true})};
+tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();tripButton.setAttribute('aria-expanded','true')};
+tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraft();tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
+for(const {toggle,input} of Object.values(tripFields)){
+ toggle.addEventListener('change',()=>reviewTripDraft());
+ input.addEventListener('input',()=>reviewTripDraft());
+}
+byId('trip-apply').addEventListener('submit',event=>{
+ const invalid=reviewTripDraft(true);
+ if(invalid){event.preventDefault();invalid.focus();return}
+ for(const key of tripKeys){
+  const {toggle,input}=tripFields[key];
+  appliedTrip[key]={enabled:toggle.checked,value:input.value.trim()};
+ }
+ updateTrip();
+});
+byId('trip-reset').onclick=()=>{
+ for(const key of tripKeys)appliedTrip[key].enabled=false;
+ resetTripDraft();updateTrip();tripButton.focus({preventScroll:true});
+};
 updateTrip();
 
 function shareToast(message=''){
@@ -203,18 +236,19 @@ linkField.onclick=()=>linkField.select();
 linkDialog.addEventListener('close',()=>byId('share').focus({preventScroll:true}));
 function tripLinkParams(){
  const params=new URLSearchParams();
- for(const [key,checkbox,input] of [['fuel',fuelOn,fuelRate],['speed',timeOn,speed]] as const){
-  const value=input.value.trim().replace(',','.');
-  if(checkbox.checked&&positiveDecimal(value)!==null)params.set(key,value);
+ for(const key of tripKeys){
+  const {enabled,value}=appliedTrip[key];
+  if(enabled&&positiveDecimal(value)!==null)params.set(key,value.replace(',','.'));
  }
  return params;
 }
 function restoreTripParams(params:URLSearchParams){
- for(const [key,checkbox,input] of [['fuel',fuelOn,fuelRate],['speed',timeOn,speed]] as const){
+ for(const key of tripKeys){
   const value=params.get(key)??'';
-  checkbox.checked=positiveDecimal(value)!==null;
-  input.value=checkbox.checked?value.trim().replace('.',','):'';
+  const enabled=positiveDecimal(value)!==null;
+  appliedTrip[key]={enabled,value:enabled?value.trim().replace('.',','):''};
  }
+ if(!tripDialog.open)resetTripDraft();
 }
 async function copyShare(){
  const s=snapshot;if(!s||sending)return;

@@ -121,10 +121,10 @@ try{
     assert.equal(await run("document.activeElement!==fuelRate && document.activeElement!==speed"),true,'tapping disabled fields cannot focus them');
    }
    await tap('#trip-dialog .about-close',mobile);
-   await until("!tripDialog.open && document.activeElement===tripButton");
+   await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && document.activeElement===tripButton");
    await tap('#trip-settings',mobile);
    await tap('#trip-fuel-on',mobile);
-   assert.equal(await run("tripButton.dataset.active==='true' && !fuelRate.disabled && byId('trip-summary').hidden"),true);
+   assert.equal(await run("tripButton.dataset.active==='false' && !fuelRate.disabled && byId('trip-summary').hidden"),true);
    await tap('#trip-fuel-rate',mobile);
    await until('document.activeElement===fuelRate');
    assert.notEqual(await run("getComputedStyle(fuelRate).caretColor"),'rgba(0, 0, 0, 0)','enabled input accepts focus and shows its caret');
@@ -133,6 +133,8 @@ try{
    await input('trip-fuel-rate','12,5');
    await input('trip-speed','0');
    assert.equal(await run("speed.getAttribute('aria-invalid')==='true' && !byId('trip-hint').hidden"),true);
+   await tap('#trip-ok',mobile);
+   assert.equal(await run("tripDialog.open && document.activeElement===speed && tripButton.dataset.active==='false'"),true,'invalid draft is not applied');
    await input('trip-speed','12');
    await tap('#trip-ok',mobile);
    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && document.activeElement===tripButton");
@@ -165,9 +167,26 @@ try{
    if(!process.env.UI_URL){assert.equal(expectedFuel,'0,33 л');assert.equal(expectedTime,'13 мин')}
    const countBeforeTripSettings=routeGets;
    await tap('#trip-settings',mobile);
+   await input('trip-fuel-rate','50');
+   await tap('#trip-time-on',mobile);
+   assert.equal(await run("tripLinkParams().toString()"),'fuel=12.5&speed=12','unconfirmed draft is not shared');
+   assert.equal(await run("byId('trip-fuel-value').textContent"),expectedFuel,'unconfirmed changes leave the result alone');
+   await tap('#trip-dialog .about-close',mobile);
+   await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false'");
+   assert.equal(await run("fuelOn.checked && timeOn.checked && fuelRate.value==='12,5'"),true,'close discards both values and toggles');
+   assert.equal(await run("tripLinkParams().toString()"),'fuel=12.5&speed=12');
+   if(!mobile){
+    await tap('#trip-settings',false);
+    await input('trip-speed','24');
+    for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false'");
+    assert.equal(await run("speed.value"),'12','Escape discards the draft');
+   }
+   await tap('#trip-settings',mobile);
    await tap('#trip-fuel-on',mobile);
-   assert.equal(await run("byId('trip-fuel-row').hidden && !byId('trip-time-row').hidden && tripButton.dataset.active==='true'"),true);
+   assert.equal(await run("!byId('trip-fuel-row').hidden"),true,'toggling only edits the draft');
    await tap('#trip-ok',mobile);
+   await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && byId('trip-fuel-row').hidden && !byId('trip-time-row').hidden");
    await tap('#trip-reset',mobile);
    assert.equal(await run("!fuelOn.checked && !timeOn.checked && byId('trip-summary').hidden && tripButton.dataset.active==='false' && !result.hidden && snapshot!==null"),true);
    assert.equal(await panelWidth(),withEstimatesWidth,'trip estimates do not widen the panel');
