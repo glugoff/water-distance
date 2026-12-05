@@ -1,0 +1,25 @@
+[Unit]
+Description=Water Distance private statistics
+After=network.target
+
+[Service]
+User=waterdist
+Group=waterdist
+EnvironmentFile=/etc/water-distance-stats.env
+Environment=POV_STATS_DB=/var/lib/water-distance-stats/aggregate.sqlite
+StateDirectory=water-distance-stats
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/srv/water-distance/venv/bin/python -B /srv/water-distance/app-current/experiments/whole-basin/stats_dashboard.py
+Restart=on-failure
+RestartSec=3s
+MemoryMax=32M
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

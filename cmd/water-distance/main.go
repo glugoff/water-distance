@@ -121,7 +121,15 @@ func main() {
 	if err != nil || shareURL.Hostname() != "127.0.0.1" || shareURL.Scheme != "http" || shareURL.User != nil {
 		log.Fatal("invalid local share backend URL")
 	}
-	srv := &http.Server{Addr: *address, Handler: withShares(handler(*assets, u), shareURL), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 17 * time.Second, IdleTimeout: 25 * time.Second, MaxHeaderBytes: 8192}
+	h := withShares(handler(*assets, u), shareURL)
+	if raw := os.Getenv("DISTANCE_STATS_URL"); raw != "" {
+		statsURL, err := url.Parse(raw)
+		if err != nil || statsURL.Scheme != "http" || statsURL.Hostname() != "127.0.0.1" || statsURL.User != nil || statsURL.RawQuery != "" || statsURL.Fragment != "" {
+			log.Fatal("invalid local statistics URL")
+		}
+		h = collectStats(h, statsURL)
+	}
+	srv := &http.Server{Addr: *address, Handler: h, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 17 * time.Second, IdleTimeout: 25 * time.Second, MaxHeaderBytes: 8192}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
