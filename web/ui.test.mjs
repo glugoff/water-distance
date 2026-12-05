@@ -114,8 +114,20 @@ try{
    await until("tripDialog.open && tripButton.getAttribute('aria-expanded')==='true'");
    assert.equal(await run("(()=>{const r=tripDialog.getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
    assert.equal(await run("fuelRate.disabled && speed.disabled && byId('trip-summary').hidden"),true);
+   assert.equal(await run("(()=>{const b=tripDialog.querySelector('.about-close').getBoundingClientRect();const s=tripDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'close icon is centered');
+   for(const id of ['#trip-fuel-rate','#trip-speed']){
+    assert.equal(await run("(()=>{const f=document.querySelector("+JSON.stringify(id)+");const r=f.getBoundingClientRect();const style=getComputedStyle(f);return style.pointerEvents==='none'&&style.caretColor==='rgba(0, 0, 0, 0)'&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==f})()"),true,'disabled input has no visible caret or hit target');
+    await tap(id,mobile);
+    assert.equal(await run("document.activeElement!==fuelRate && document.activeElement!==speed"),true,'tapping disabled fields cannot focus them');
+   }
+   await tap('#trip-dialog .about-close',mobile);
+   await until("!tripDialog.open && document.activeElement===tripButton");
+   await tap('#trip-settings',mobile);
    await tap('#trip-fuel-on',mobile);
    assert.equal(await run("tripButton.dataset.active==='true' && !fuelRate.disabled && byId('trip-summary').hidden"),true);
+   await tap('#trip-fuel-rate',mobile);
+   await until('document.activeElement===fuelRate');
+   assert.notEqual(await run("getComputedStyle(fuelRate).caretColor"),'rgba(0, 0, 0, 0)','enabled input accepts focus and shows its caret');
    await tap('#trip-time-on',mobile);
    const input=(id,value)=>run("(()=>{const el=byId("+JSON.stringify(id)+");el.value="+JSON.stringify(value)+";el.dispatchEvent(new Event('input'));return true})()");
    await input('trip-fuel-rate','12,5');
