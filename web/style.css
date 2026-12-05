@@ -54,3 +54,6 @@
 #trip-values strong{color:#075d66}
 #trip-reset{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:9px;color:#0e666c;background:#f0f6f4}
 #trip-reset:hover{background:#d5efeb}
+.trip-actions{display:flex;justify-content:flex-end;margin-top:12px}
+#trip-ok{min-height:44px;min-width:76px;padding:8px 18px;border-radius:9px;background:#075d66;color:#fff;font-weight:600}
+#trip-ok:hover{background:#064d55}

@@ -11,6 +11,8 @@ const version=JSON.parse(await readFile(new URL('../package.json',import.meta.ur
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let pageURL=process.env.UI_URL;
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'};
+let testSnapshot;
+const testShareID='SharedTestRoute1';
 const testServer=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
  if(pathname==='/api/snap'){
@@ -20,6 +22,14 @@ const testServer=createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({
    Route:[[55.7865763,48.9850545],[55.7865178,49.0273284]],DistanceM:2640,Source:'Водный атлас OSM',GridM:0,SnappedA:316,SnappedB:25
   }));return;
+ }
+ if(pathname==='/api/shared'&&req.method==='POST'){
+  let body='';for await(const chunk of req)body+=chunk;
+  testSnapshot=JSON.parse(body);
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({id:testShareID}));return;
+ }
+ if(pathname==='/api/shared/'+testShareID&&testSnapshot){
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(testSnapshot));return;
  }
  const staticPath=pathname==='/'?'index.html':pathname.slice(1);
  if(!/^[a-zA-Z0-9./-]+$/.test(staticPath)||staticPath.split('/').includes('..')){res.writeHead(400).end();return}
@@ -112,7 +122,7 @@ try{
    await input('trip-speed','0');
    assert.equal(await run("speed.getAttribute('aria-invalid')==='true' && !byId('trip-hint').hidden"),true);
    await input('trip-speed','12');
-   await tap('#trip-dialog .about-close',mobile);
+   await tap('#trip-ok',mobile);
    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && document.activeElement===tripButton");
    assert.equal(await run("byId('trip-summary').hidden"),true,'nothing to estimate before routing');
    await run("point('a',{lat:55.778,lng:49.103});true");
@@ -145,7 +155,7 @@ try{
    await tap('#trip-settings',mobile);
    await tap('#trip-fuel-on',mobile);
    assert.equal(await run("byId('trip-fuel-row').hidden && !byId('trip-time-row').hidden && tripButton.dataset.active==='true'"),true);
-   await tap('#trip-dialog .about-close',mobile);
+   await tap('#trip-ok',mobile);
    await tap('#trip-reset',mobile);
    assert.equal(await run("!fuelOn.checked && !timeOn.checked && byId('trip-summary').hidden && tripButton.dataset.active==='false' && !result.hidden && snapshot!==null"),true);
    assert.equal(await panelWidth(),withEstimatesWidth,'trip estimates do not widen the panel');
@@ -154,10 +164,24 @@ try{
    if(process.env.UI_SHARE==='1'){
     const shape=await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])");
     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async items=>{const blob=await items[0].getType('text/plain');window.copiedShare=await blob.text()}}})");
-    await tap('#share',mobile);
-    await until("document.querySelector('#share-toast').textContent==='Ссылка скопирована'");
-    const shared=await run("window.copiedShare");
-    assert.match(shared,/#r=[A-Za-z0-9_-]{16}$/);
+    const copy=async()=>{
+     await run("window.copiedShare=''");
+     await tap('#share',mobile);
+     await until("!!window.copiedShare && !byId('share').hasAttribute('aria-busy')");
+     return run("window.copiedShare");
+    };
+    const legacy=await copy();
+    assert.match(legacy,/#r=[A-Za-z0-9_-]{16}$/);
+    await tap('#trip-settings',mobile);
+    await tap('#trip-fuel-on',mobile);
+    await tap('#trip-ok',mobile);
+    const fuelOnly=await copy();
+    assert.equal(fuelOnly,legacy+'&fuel=12.5');
+    await tap('#trip-settings',mobile);
+    await tap('#trip-time-on',mobile);
+    await tap('#trip-ok',mobile);
+    const shared=await copy();
+    assert.equal(shared,legacy+'&fuel=12.5&speed=12');
     sharedGets=0;routeGets=0;
     // A new navigation with no cookies and a cold JS context must load the same snapshot.
     await rpc('Network.clearBrowserCookies');
@@ -168,12 +192,25 @@ try{
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
     assert.equal(sharedGets,1,'route loaded by its published ID');
     assert.equal(routeGets,0,'shared routes must not be recomputed');
+    assert.equal(await run("fuelOn.checked && timeOn.checked && fuelRate.value==='12,5' && speed.value==='12' && tripButton.dataset.active==='true'"),true);
+    assert.equal(await run("byId('trip-fuel-value').textContent"),expectedFuel);
+    assert.equal(await run("byId('trip-time-value').textContent"),expectedTime);
     await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:()=>Promise.reject(new Error('denied'))}})");
     await tap('#share',mobile);
     await until("document.querySelector('#link-dialog').open");
     assert.equal(await run("document.querySelector('#share-link').value"),shared);
     await tap('#link-dialog button',mobile);
     await until("!document.querySelector('#link-dialog').open");
+    await rpc('Page.navigate',{url:'about:blank'});
+    await until("location.href==='about:blank'");
+    await rpc('Page.navigate',{url:legacy});
+    await until('location.hash.startsWith("#r=") && typeof snapshot !== "undefined" && snapshot!==null');
+    assert.equal(await run("!fuelOn.checked && !timeOn.checked && byId('trip-summary').hidden"),true,'old links still open without settings');
+    await rpc('Page.navigate',{url:'about:blank'});
+    await until("location.href==='about:blank'");
+    await rpc('Page.navigate',{url:legacy+'&fuel=-1&speed=12'});
+    await until('location.hash.endsWith("&speed=12") && typeof snapshot !== "undefined" && snapshot!==null');
+    assert.equal(await run("!fuelOn.checked && timeOn.checked && byId('trip-fuel-row').hidden && !byId('trip-time-row').hidden"),true,'invalid settings are ignored independently');
    }
    await tap('#clear',mobile);
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);

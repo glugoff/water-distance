@@ -127,7 +127,7 @@ const fuelRate=byId('trip-fuel-rate') as HTMLInputElement, speed=byId('trip-spee
 const tripNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:2});
 function positiveDecimal(raw:string){
  const value=raw.trim().replace(',','.');
- if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value))return null;
+ if(value.length>12||!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value))return null;
  const n=Number(value);
  return n>0&&Number.isFinite(n)?n:null;
 }
@@ -201,10 +201,33 @@ const linkDialog=byId('link-dialog') as HTMLDialogElement;
 const linkField=byId('share-link') as HTMLInputElement;
 linkField.onclick=()=>linkField.select();
 linkDialog.addEventListener('close',()=>byId('share').focus({preventScroll:true}));
+function tripLinkParams(){
+ const params=new URLSearchParams();
+ for(const [key,checkbox,input] of [['fuel',fuelOn,fuelRate],['speed',timeOn,speed]] as const){
+  const value=input.value.trim().replace(',','.');
+  if(checkbox.checked&&positiveDecimal(value)!==null)params.set(key,value);
+ }
+ return params;
+}
+function restoreTripParams(params:URLSearchParams){
+ for(const [key,checkbox,input] of [['fuel',fuelOn,fuelRate],['speed',timeOn,speed]] as const){
+  const value=params.get(key)??'';
+  checkbox.checked=positiveDecimal(value)!==null;
+  input.value=checkbox.checked?value.trim().replace('.',','):'';
+ }
+}
 async function copyShare(){
  const s=snapshot;if(!s||sending)return;
  sending=true;byId('share').setAttribute('aria-busy','true');
- const link=saveLink(s);
+ // Capture these settings at the click; the server only stores the route.
+ const trip=tripLinkParams();
+ const link=saveLink(s).then(base=>{
+  const url=new URL(base);
+  const params=new URLSearchParams(url.hash.slice(1));
+  trip.forEach((value,key)=>params.set(key,value));
+  url.hash=params.toString();
+  return url.href;
+ });
  // Start the clipboard operation in the click handler for browsers that
  // require user activation even while the network response is pending.
  let copied:Promise<boolean>;
@@ -237,8 +260,9 @@ byId('share').onclick=()=>void copyShare();
 
 async function openShared(){
  if(!location.hash.startsWith('#r='))return;
- const id=location.hash.slice(3);
- if(!idPattern.test(id)){statusEl.textContent='Некорректная ссылка на маршрут.';return}
+ const params=new URLSearchParams(location.hash.slice(1));
+ const id=params.get('r');
+ if(!id||!idPattern.test(id)){statusEl.textContent='Некорректная ссылка на маршрут.';return}
  const current=new AbortController();pending=current;statusEl.textContent='Открываю сохранённый маршрут…';
  try{
   const res=await fetch('/api/shared/'+id,{signal:current.signal});
@@ -246,6 +270,7 @@ async function openShared(){
   const s=await res.json() as Snapshot;
   if(pending!==current)return;
   point('a',{lat:s.a[0],lng:s.a[1]});point('b',{lat:s.b[0],lng:s.b[1]});pick('b');
+  restoreTripParams(params);
   drawSnapshot(s);savedLink=new URL('/#r='+id,location.origin).href;
   if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
   fitRoute();
