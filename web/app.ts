@@ -13,6 +13,7 @@ let pins:Partial<Record<Key,any>>={};let dragState:Partial<Record<Key,'ready'|'d
 let line:any;let pending:AbortController|null=null;
 function pick(k:Key){active=k;A.setAttribute('aria-pressed',String(k==='a'));B.setAttribute('aria-pressed',String(k==='b'))}
 function warn(s:string){notice.hidden=!s;notice.textContent=s}
+function showBusy(){statusEl.textContent='Расчёт занят. Повторяю автоматически…'}
 function removeLine(){if(line){map.removeLayer(line);line=null}}
 function point(k:Key,p:P){
  if(pins[k])map.removeLayer(pins[k]);
@@ -33,7 +34,7 @@ async function finishDrag(k:Key,marker:any){
  statusEl.textContent='Проверяю воду рядом с точкой…';
  try{
   const query=new URLSearchParams({lat:String(p.lat),lon:String(p.lng)});
-  const res=await fetch('/api/snap?'+query,{signal:current.signal});
+  const res=await fetchWhenReady('/api/snap?'+query,current.signal,showBusy);
   const v=await res.json() as {Lat:number,Lon:number,DistanceM:number,Found:boolean,LimitM:number,error?:string};
   if(pending!==current||pins[k]!==marker)return;
   if(!res.ok)throw new Error(v.error||'Не удалось проверить ближайшую воду.');
@@ -51,7 +52,7 @@ async function finishDrag(k:Key,marker:any){
   }else{
    statusEl.textContent='Выбери вторую точку на воде';warn(note);
   }
- }catch(e){if(pending===current&&!current.signal.aborted){dragState[k]='dry';statusEl.textContent=e instanceof Error?e.message:'Не удалось проверить ближайшую воду.'}}
+ }catch(e){if(pending===current&&!current.signal.aborted){dragState[k]='ready';statusEl.textContent=e instanceof Error?e.message:'Не удалось проверить ближайшую воду.'}}
  finally{if(pending===current)pending=null}
 
 }
@@ -67,7 +68,7 @@ async function route(fit=true,keepPins=false,snapNote=''){
  removeLine();result.hidden=true;warn('');statusEl.textContent='Считаю маршрут по воде…';
  const args=new URLSearchParams({alat:a.lat.toFixed(6),alon:map.wrapLatLng(a).lng.toFixed(6),blat:b.lat.toFixed(6),blon:map.wrapLatLng(b).lng.toFixed(6)});
  try{
-  const res=await fetch('/api/route?'+args,{signal:current.signal});const v=await res.json() as Result&{error?:string};
+  const res=await fetchWhenReady('/api/route?'+args,current.signal,showBusy);const v=await res.json() as Result&{error?:string};
   if(!res.ok)throw new Error(v.error||'Не удалось рассчитать маршрут.');
   if(pending!==current)return;
   const p=v.Route;
