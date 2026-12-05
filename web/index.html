@@ -1,15 +1,51 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>По воде — измеритель расстояния</title><link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="style.css">
-<script defer src="leaflet/leaflet.js"></script><script defer src="app.js?r=2"></script></head>
-<body><main><div id="map" aria-label="Карта для выбора начала и конца водного маршрута"></div>
-<header class="brand"><span class="brand-icon" aria-hidden="true">≈</span><div><h1>По воде</h1><span>Измеритель расстояния</span></div></header>
-<button type="button" id="locate" class="locate" title="Центрировать карту на моём районе" aria-label="Где я">◎</button>
-<section class="panel" aria-label="Маршрут"><div class="tabs">
-<button type="button" id="pick-a" aria-pressed="true"><span class="letter a">А</span><span>Начало</span></button>
-<button type="button" id="pick-b" aria-pressed="false"><span class="letter b">Б</span><span>Конец</span></button>
-<button type="button" id="clear" title="Очистить маршрут">Сбросить</button></div>
-<div id="result" hidden><strong id="distance"></strong><span> по воде</span></div>
-<p id="status" role="status" aria-live="polite">Выбери точку А на воде</p>
-<p id="notice" role="status" hidden></p><p class="fine">Точки можно перетаскивать. Оценка по данным OSM, не для навигации.</p></section>
-<noscript>Для отображения карты нужен JavaScript.</noscript></main></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>По воде — измеритель расстояний</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="leaflet/leaflet.css">
+  <link rel="stylesheet" href="style-v__VERSION__.css">
+  <script defer src="leaflet/leaflet.js"></script>
+  <script defer src="app-v__VERSION__.js"></script>
+</head>
+<body>
+<main>
+  <div id="map" aria-label="Карта для выбора начала и конца водного маршрута"></div>
+  <button type="button" id="about" class="map-control" title="О сервисе" aria-label="О сервисе" aria-haspopup="dialog" aria-controls="about-dialog" hidden>
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="12" cy="8" r="1.15" fill="currentColor"/>
+      <path d="M12 11v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+  </button>
+  <button type="button" id="locate" class="map-control" title="Центрировать карту на мой район" aria-label="Где я" hidden>⌖</button>
+  <section class="panel" aria-label="Маршрут">
+    <div class="tabs">
+      <button type="button" id="pick-a" aria-pressed="true"><span class="letter a">А</span><span>Начало</span></button>
+      <button type="button" id="pick-b" aria-pressed="false"><span class="letter b">Б</span><span>Конец</span></button>
+      <button type="button" id="clear" title="Очистить маршрут">Сброс</button>
+    </div>
+    <div id="result" role="status" hidden><strong id="distance"></strong><span> по воде</span></div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="notice" role="status" hidden></p>
+  </section>
+  <dialog id="about-dialog" aria-labelledby="about-title">
+    <div class="about-heading">
+      <h1 id="about-title">По воде</h1>
+      <form method="dialog"><button type="submit" class="about-close" aria-label="Закрыть" autofocus>×</button></form>
+    </div>
+    <p>Сервис прикидывает расстояние по рекам и водохранилищам.</p>
+    <h2>Как пользоваться</h2>
+    <p>Поставь на карте точки А и Б. Сервис нарисует маршрут и покажет расстояние. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 300 м.</p>
+    <h2>Где работает</h2>
+    <p>Для расчёта подготовлены бассейны Волги и Камы: основные русла, притоки и водохранилища. Карта видна по всему миру, но за пределами атласа расчёт не гарантирован. Внутри атласа тоже возможны пробелы в данных.</p>
+    <h2>Что означает расстояние</h2>
+    <p>Это приблизительный километраж по данным <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, не лоция. Сервис не проверяет глубину и проходимость плотин или шлюзов.</p>
+    <footer>Версия <strong>__VERSION__</strong> · <a href="https://github.com/glugoff/water-distance/blob/main/CHANGELOG.md">Что изменилось</a></footer>
+  </dialog>
+  <noscript>Для отображения карты нужен JavaScript.</noscript>
+</main>
+</body>
+</html>

@@ -1,7 +1,13 @@
 const fs=require('node:fs');
 const cp=require('node:child_process');
+const path=require('node:path');
+const version=require('./package.json').version;
+if(!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version)) throw new Error('Invalid release version');
+const modules=process.env.DISTANCE_NODE_MODULES || 'node_modules';
 fs.mkdirSync('web/dist/leaflet',{recursive:true});
-for(const x of ['index.html','style.css']) fs.copyFileSync('web/'+x,'web/dist/'+x);
-for(const x of ['leaflet.css','leaflet.js','leaflet.js.map','images']) fs.cpSync('node_modules/leaflet/dist/'+x,'web/dist/leaflet/'+x,{recursive:true});
-fs.copyFileSync('node_modules/leaflet/LICENSE','web/dist/leaflet/LICENSE');
-cp.execFileSync(process.execPath,['node_modules/typescript/bin/tsc','--strict','--target','ES2020','--outFile','web/dist/app.js','web/retry.ts','web/app.ts'],{stdio:'inherit'});
+fs.writeFileSync('web/dist/index.html',fs.readFileSync('web/index.html','utf8').replaceAll('__VERSION__',version));
+fs.copyFileSync('web/style.css','web/dist/style-v'+version+'.css');
+fs.copyFileSync('web/favicon.svg','web/dist/favicon.svg');
+for(const x of ['leaflet.css','leaflet.js','leaflet.js.map','images']) fs.cpSync(path.join(modules,'leaflet','dist',x),'web/dist/leaflet/'+x,{recursive:true});
+fs.copyFileSync(path.join(modules,'leaflet','LICENSE'),'web/dist/leaflet/LICENSE');
+cp.execFileSync(process.execPath,[path.join(modules,'typescript','bin','tsc'),'--strict','--target','ES2020','--outFile','web/dist/app-v'+version+'.js','web/retry.ts','web/app.ts'],{stdio:'inherit'});

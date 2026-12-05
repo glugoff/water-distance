@@ -5,7 +5,26 @@ const byId=(name:string)=>document.getElementById(name)!;
 const statusEl=byId('status'), notice=byId('notice'), result=byId('result');
 const A=byId('pick-a'), B=byId('pick-b');
 const map=L.map('map',{zoomControl:false,worldCopyJump:true,fadeAnimation:false,minZoom:2}).setView([55.81,49.02],10);
+function mapButton(id:string){
+ const button=byId(id);
+ const control=L.control({position:'topright'});
+ control.onAdd=()=>{
+  const container=L.DomUtil.create('div','map-control-holder');
+  container.append(button);
+  button.hidden=false;
+  L.DomEvent.disableClickPropagation(container);
+  L.DomEvent.disableScrollPropagation(container);
+  return container;
+ };
+ control.addTo(map);
+}
+const aboutDialog=byId('about-dialog') as HTMLDialogElement;
+const aboutButton=byId('about');
+aboutButton.onclick=()=>aboutDialog.showModal();
+aboutDialog.addEventListener('close',()=>aboutButton.focus({preventScroll:true}));
+mapButton('about');
 L.control.zoom({position:'topright',zoomInTitle:'Приблизить',zoomOutTitle:'Отдалить'}).addTo(map);
+mapButton('locate');
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,keepBuffer:4,updateWhenIdle:true,updateWhenZooming:false,className:'route-basemap',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 type Key='a'|'b';
 let points:Record<Key,P|null>={a:null,b:null};
@@ -59,7 +78,7 @@ async function finishDrag(k:Key,marker:any){
 function clear(){
  pending?.abort();pending=null;removeLine();result.hidden=true;warn('');
  for(const k of ['a','b'] as const){if(pins[k])map.removeLayer(pins[k]);points[k]=null;delete pins[k]}
- dragState={};pick('a');statusEl.textContent='Выбери точку А на воде'
+ dragState={};pick('a');statusEl.textContent=''
 }
 async function route(fit=true,keepPins=false,snapNote=''){
  const {a,b}=points;if(!a||!b)return;
@@ -77,10 +96,10 @@ async function route(fit=true,keepPins=false,snapNote=''){
   const outline=L.polyline(p,{color:'#fff',opacity:.93,weight:9,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
   const stroke=L.polyline(p,{color:'#007d88',opacity:1,weight:5,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
   line=L.featureGroup([outline,stroke]).addTo(map);
-  if(fit) map.fitBounds(line.getBounds(),{paddingTopLeft:[24,90],paddingBottomRight:[24,190],maxZoom:16,animate:false});
   byId('distance').textContent=v.DistanceM>=1000?new Intl.NumberFormat('ru',{maximumFractionDigits:2}).format(v.DistanceM/1000)+' км':v.DistanceM+' м';
-  result.hidden=false;statusEl.textContent=(v.Source||'Приблизительный маршрут')+' · шаг '+v.GridM+' м';
+  statusEl.textContent='';result.hidden=false;
   const moved:string[]=[];if(v.SnappedA>Math.max(12,v.GridM))moved.push('А: '+v.SnappedA+' м');if(v.SnappedB>Math.max(12,v.GridM))moved.push('Б: '+v.SnappedB+' м');const notes:string[]=[];if(snapNote)notes.push(snapNote);if(!keepPins&&moved.length)notes.push('Привязка к ближайшей воде: '+moved.join(', ')+'.');if(v.Locks?.length)notes.push('Через шлюз: '+v.Locks.join(', ')+'. Доступность не проверяется.');warn(notes.join(' '));
+  if(fit) map.fitBounds(line.getBounds(),{paddingTopLeft:[24,35],paddingBottomRight:[62,document.querySelector('.panel')!.clientHeight+60],maxZoom:16,animate:false});
  }catch(e){if(current.signal.aborted||pending!==current)return;statusEl.textContent=e instanceof Error?e.message:'Не удалось рассчитать маршрут.'}
  finally{if(pending===current)pending=null}
 }

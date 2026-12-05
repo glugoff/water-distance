@@ -1,0 +1,103 @@
+
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {join,extname} from 'node:path';
+import {tmpdir} from 'node:os';
+
+const chrome=process.env.CHROME || (process.platform==='win32'?'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe':'chromium');
+const version=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let pageURL=process.env.UI_URL;
+const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'};
+const testServer=createServer(async(req,res)=>{
+ const pathname=new URL(req.url,'http://localhost').pathname;
+ if(pathname==='/api/route'){
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({
+   Route:[[55.7865763,48.9850545],[55.7865178,49.0273284]],DistanceM:2640,Source:'Водный атлас OSM',GridM:0,SnappedA:0,SnappedB:0
+  }));return;
+ }
+ const staticPath=pathname==='/'?'index.html':pathname.slice(1);
+ if(!/^[a-zA-Z0-9./-]+$/.test(staticPath)||staticPath.split('/').includes('..')){res.writeHead(400).end();return}
+ try{
+  const b=await readFile(new URL('./dist/'+staticPath,import.meta.url));
+  res.writeHead(200,{'Content-Type':types[extname(staticPath)]||'application/octet-stream'}).end(b);
+ }catch{res.writeHead(404).end()}
+});
+if(!pageURL){
+ await new Promise(r=>testServer.listen(0,'127.0.0.1',r));
+ pageURL='http://127.0.0.1:'+testServer.address().port+'/';
+}
+const profile=await mkdtemp(join(tmpdir(),'povode-ui-'));
+const browser=spawn(chrome,['--headless=new',...(process.platform==='linux'?['--no-sandbox']:[]),'--disable-gpu','--disable-background-networking','--disable-extensions','--no-first-run','--remote-debugging-port=0','--host-resolver-rules=MAP tile.openstreetmap.org ~NOTFOUND','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
+try{
+ let port;
+ for(let i=0;!port&&i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0]}catch{await wait(80)}}
+ assert.ok(port,'Chromium started');
+ const tabs=await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json());
+ const sock=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
+ await new Promise((ok,no)=>{sock.addEventListener('open',ok,{once:true});sock.addEventListener('error',no,{once:true})});
+ try{
+  let seq=0;
+  const calls=new Map();
+  sock.onmessage=e=>{const o=JSON.parse(e.data);calls.get(o.id)?.(o)};
+  const rpc=(method,params={})=>new Promise((ok,no)=>{
+   const id=++seq;const t=setTimeout(()=>{calls.delete(id);no(Error('Timed out: '+method))},10000);
+   calls.set(id,o=>{clearTimeout(t);calls.delete(id);o.error?no(Error(o.error.message)):ok(o.result)});
+   sock.send(JSON.stringify({id,method,params}));
+  });
+  const run=async expression=>{
+   const o=await rpc('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+   if(o.exceptionDetails)throw Error(o.exceptionDetails.exception?.description||o.exceptionDetails.text);
+   return o.result.value;
+  };
+  const tap=async(sel,mobile)=>{
+   const [x,y]=await run("(()=>{const r=document.querySelector("+JSON.stringify(sel)+").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+   if(mobile){
+    await rpc('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    await rpc('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   }else{
+    for(const type of ['mousePressed','mouseReleased'])await rpc('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
+   }
+  };
+  const until=async expression=>{
+   for(let i=0;i<75;i++){if(await run(expression))return;await wait(100)}
+   assert.fail('Condition not reached: '+expression);
+  };
+  for(const [width,height,mobile] of [[1280,780,false],[390,844,true],[320,568,true]]){
+   await rpc('Page.navigate',{url:'about:blank'});
+   await rpc('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:mobile?2:1,mobile});
+   await rpc('Emulation.setTouchEmulationEnabled',{enabled:mobile});
+   await rpc('Page.navigate',{url:pageURL});
+   await until('typeof map !== "undefined" && !!document.querySelector(".leaflet-control-zoom-in")');
+   assert.equal(await run("document.querySelector('.brand,.fine')===null"),true);
+   assert.equal(await run("document.querySelector('#status').textContent"),'');
+   assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
+   assert.equal(await run("document.querySelector('#about').getBoundingClientRect().bottom <= document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
+   assert.equal(await run("document.querySelector('.leaflet-control-attribution a[href*=openstreetmap]')!==null"),true);
+   assert.equal(await run("(async()=>{const r=await fetch(document.querySelector('link[rel=icon]').href);return r.ok&&r.headers.get('content-type').includes('image/svg+xml')})()"),true);
+   await tap('#about',mobile);
+   assert.equal(await run("document.querySelector('#about-dialog').open && !points.a && !points.b"),true);
+   const help=await run("document.querySelector('#about-dialog').innerText");
+   for(const term of ['Как пользоваться','Волги и Камы','300 м','не лоция',version,'Что изменилось'])assert.ok(help.includes(term),term);
+   assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
+   if(mobile) await tap('.about-close',mobile);
+   else for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   await until("!document.querySelector('#about-dialog').open && document.activeElement.id==='about'");
+   const zoom=await run('map.getZoom()');await tap('.leaflet-control-zoom-in',mobile);await until('map.getZoom()==='+String(zoom+1));
+   await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});route()");
+   await until('!result.hidden && line?.getLayers().length===2');
+   assert.match(await run("document.querySelector('#distance').textContent"),/км| м$/);
+   assert.equal(await run("document.querySelector('#status').textContent"),'','no source or grid subtitle after successful route');
+   await tap('#clear',mobile);
+   assert.equal(await run('!points.a && !points.b && result.hidden'),true);
+   console.log(width+'x'+height+': info, close/focus, zoom, favicon, route and reset OK');
+  }
+ }finally{sock.close()}
+}finally{
+ browser.kill();
+ testServer.close();
+ await wait(450);
+ await rm(profile,{recursive:true,force:true,maxRetries:4,retryDelay:150}).catch(()=>{});
+}
