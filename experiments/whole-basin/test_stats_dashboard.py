@@ -39,7 +39,10 @@ class DashboardTest(unittest.TestCase):
                     self.assertEqual(call("POST","/internal/counts",data.replace("55,49","55.123,49"),headers)[0],400)
                     self.assertNotIn("Причины отказов",call("GET","/stats")[1])
                     self.assertEqual(call("POST","/stats",urlencode({"password":password}),{"Content-Type":login["Content-Type"]})[0],403)
-                    code,_,r=call("POST","/stats",urlencode({"password":password}),login)
+                    for origin,site in (("null","cross-site"),("https://foreign.test","same-origin"),("null","same-site")):
+                        self.assertEqual(call("POST","/stats",urlencode({"password":password}),dict(login,**{"Origin":origin,"Sec-Fetch-Site":site}))[0],403)
+                    browser=dict(login,**{"Origin":"null","Sec-Fetch-Site":"same-origin"})
+                    code,_,r=call("POST","/stats",urlencode({"password":password}),browser)
                     self.assertEqual(code,303)
                     self.assertIn("Secure; HttpOnly; SameSite=Strict",r["Set-Cookie"])
                     cookie=r["Set-Cookie"].split(";",1)[0]
@@ -50,6 +53,7 @@ class DashboardTest(unittest.TestCase):
                         self.assertIn("Причины отказов",body)
                         self.assertIn("55…56°, 49…50°",body)
                         self.assertEqual(r["Cache-Control"],"no-store")
+                        self.assertEqual(r["Referrer-Policy"],"same-origin")
                     for _ in range(5):
                         self.assertEqual(call("POST","/stats",urlencode({"password":"wrong"}),login)[0],401)
                     self.assertEqual(call("POST","/stats",urlencode({"password":password}),login)[0],429)

@@ -119,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Robots-Tag","noindex, nofollow")
         self.send_header("X-Content-Type-Options","nosniff")
-        self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("Referrer-Policy","same-origin")
         self.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.send_header("Content-Length",str(len(data)))
         for k,v in (extra or {}).items():
@@ -155,8 +155,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.count()
         if self.path not in ("/stats","/stats/logout"):
             return self.send(404)
-        if self.headers.get("Origin")!=self.server.origin:
-            return self.send(403)
+        origin=self.headers.get("Origin")
+        same_origin=self.headers.get("Sec-Fetch-Site")=="same-origin"
+        # Some privacy settings suppress Origin on form navigation. Accept
+        # that case only with the browser's same-origin fetch metadata.
+        if origin!=self.server.origin and not (origin in (None,"null") and same_origin):
+            return self.send(403,login("Открой страницу статистики по её адресу и попробуй снова."))
         cookie="__Host-pov_stats_session={}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={}"
         if self.path=="/stats/logout":
             return self.send(303,extra={"Location":"/stats","Set-Cookie":cookie.format("",0)})
