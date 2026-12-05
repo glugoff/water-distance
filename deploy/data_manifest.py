@@ -40,7 +40,7 @@ def pack(work, out):
         for path in (*paths,manifest):
             tar.add(path,arcname=path.name,recursive=False)
     pending.rename(bundle)
-    (out/(bundle.name+'.sha256')).write_text(digest(bundle)+'  '+bundle.name+'\n',encoding='ascii')
+    (out/(bundle.name+'.sha256')).write_bytes((digest(bundle)+'  '+bundle.name+'\n').encode('ascii'))
     print(bundle.name,bundle.stat().st_size,flush=True)
 
 def verify(path,engine):
