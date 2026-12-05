@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily backup of saved water-distance routes
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=40min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -40,8 +40,9 @@ try{
  await new Promise((ok,no)=>{sock.addEventListener('open',ok,{once:true});sock.addEventListener('error',no,{once:true})});
  try{
   let seq=0;
+  let sharedGets=0, routeGets=0;
   const calls=new Map();
-  sock.onmessage=e=>{const o=JSON.parse(e.data);calls.get(o.id)?.(o)};
+  sock.onmessage=e=>{const o=JSON.parse(e.data);calls.get(o.id)?.(o);if(o.method==="Network.requestWillBeSent"){const p=new URL(o.params.request.url).pathname;if(p.startsWith("/api/shared/"))sharedGets++;if(p==="/api/route")routeGets++}};
   const rpc=(method,params={})=>new Promise((ok,no)=>{
    const id=++seq;const t=setTimeout(()=>{calls.delete(id);no(Error('Timed out: '+method))},10000);
    calls.set(id,o=>{clearTimeout(t);calls.delete(id);o.error?no(Error(o.error.message)):ok(o.result)});
@@ -65,6 +66,7 @@ try{
    for(let i=0;i<75;i++){if(await run(expression))return;await wait(100)}
    assert.fail('Condition not reached: '+expression);
   };
+  await rpc('Network.enable');
   for(const [width,height,mobile] of [[1280,780,false],[390,844,true],[320,568,true]]){
    await rpc('Page.navigate',{url:'about:blank'});
    await rpc('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:mobile?2:1,mobile});
@@ -73,6 +75,8 @@ try{
    await until('typeof map !== "undefined" && !!document.querySelector(".leaflet-control-zoom-in")');
    assert.equal(await run("document.querySelector('.brand,.fine')===null"),true);
    assert.equal(await run("document.querySelector('#status').textContent"),'');
+   assert.equal(await run("document.querySelector('#share').hidden"),true);
+   assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
    assert.equal(await run("document.querySelector('#about').getBoundingClientRect().bottom <= document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
    assert.equal(await run("document.querySelector('.leaflet-control-attribution a[href*=openstreetmap]')!==null"),true);
@@ -80,7 +84,7 @@ try{
    await tap('#about',mobile);
    assert.equal(await run("document.querySelector('#about-dialog').open && !points.a && !points.b"),true);
    const help=await run("document.querySelector('#about-dialog').innerText");
-   for(const term of ['Как пользоваться','Волги и Камы','300 м','не лоция',version,'Что изменилось'])assert.ok(help.includes(term),term);
+   for(const term of ['Как пользоваться','Волги и Камы','500 м','не лоция',version,'Что изменилось'])assert.ok(help.includes(term),term);
    assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
    if(mobile) await tap('.about-close',mobile);
    else for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
@@ -90,8 +94,33 @@ try{
    await until('!result.hidden && line?.getLayers().length===2');
    assert.match(await run("document.querySelector('#distance').textContent"),/км| м$/);
    assert.equal(await run("document.querySelector('#status').textContent"),'','no source or grid subtitle after successful route');
+
+   if(process.env.UI_SHARE==='1'){
+    const shape=await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])");
+    await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async items=>{const blob=await items[0].getType('text/plain');window.copiedShare=await blob.text()}}})");
+    await tap('#share',mobile);
+    await until("document.querySelector('#share-toast').textContent==='Ссылка скопирована'");
+    const shared=await run("window.copiedShare");
+    assert.match(shared,/#r=[A-Za-z0-9_-]{16}$/);
+    sharedGets=0;routeGets=0;
+    // A new navigation with no cookies and a cold JS context must load the same snapshot.
+    await rpc('Network.clearBrowserCookies');
+    await rpc('Page.navigate',{url:'about:blank'});
+    await until("location.href==='about:blank'");
+    await rpc('Page.navigate',{url:shared});
+    await until('location.hash.startsWith("#r=") && typeof snapshot !== "undefined" && snapshot!==null');
+    assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
+    assert.equal(sharedGets,1,'route loaded by its published ID');
+    assert.equal(routeGets,0,'shared routes must not be recomputed');
+    await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:()=>Promise.reject(new Error('denied'))}})");
+    await tap('#share',mobile);
+    await until("document.querySelector('#link-dialog').open");
+    assert.equal(await run("document.querySelector('#share-link').value"),shared);
+    await tap('#link-dialog button',mobile);
+    await until("!document.querySelector('#link-dialog').open");
+   }
    await tap('#clear',mobile);
-   assert.equal(await run('!points.a && !points.b && result.hidden'),true);
+   assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && location.hash==='' "),true);
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route and reset OK');
   }
  }finally{sock.close()}

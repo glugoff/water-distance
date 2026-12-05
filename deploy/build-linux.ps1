@@ -20,10 +20,10 @@ try {
  & $go build -trimpath -o (Join-Path $app 'bin\fastsearch') ./experiments/whole-basin/fastsearch
  if($LASTEXITCODE){throw 'Linux search build failed'}
  Copy-Item -LiteralPath (Join-Path $root 'web\dist') -Destination (Join-Path $app 'web') -Recurse
- foreach($n in ('atlas_http.py','atlas_route.py','visibility.py','audit_offline.py','audit_barrier_edges.py','cases.py','mesh.py')){
+ foreach($n in ('atlas_http.py','share_store.py','atlas_route.py','visibility.py','audit_offline.py','audit_barrier_edges.py','cases.py','mesh.py')){
   Copy-Item -LiteralPath (Join-Path $root "experiments\whole-basin\$n") -Destination (Join-Path $app 'experiments\whole-basin')
  }
- foreach($n in ('requirements.txt','data_manifest.py','water-distance-router.service','water-distance-web.service','Caddyfile.example','README.md')){
+ foreach($n in ('requirements.txt','data_manifest.py','water-distance-router.service','water-distance-web.service','water-distance-share-backup.service','water-distance-share-backup.timer','Caddyfile.example','README.md')){
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot $n) -Destination (Join-Path $app 'deploy')
  }
  $archive=Join-Path $dest "water-distance-$Version-linux-amd64.tar.gz"

@@ -2,11 +2,14 @@
 import argparse
 import json
 import math
+import os
+from pathlib import Path
+from share_store import start_share_server
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 from atlas_route import Atlas, P, latlon
 
-SNAP_METERS = 300
+SNAP_METERS = 500
 
 def coordinate(query, lat, lon):
     a, b = (values[0] if len(values := query.get(k, [])) == 1 else ""
@@ -50,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not code:
                     return self.send(200, result)
                 messages = {
-                    "point_not_in_water": "Одна из точек дальше 300 м от воды в атласе.",
+                    "point_not_in_water": f"Одна из точек дальше {SNAP_METERS} м от воды в атласе.",
                     "no_connected_path": "В атласе нет непрерывного пути по воде между точками.",
                     "query_budget_exceeded": "Не успел рассчитать маршрут. Попробуй более короткий участок.",
                 }
@@ -74,7 +77,8 @@ def main():
     atlas = Atlas(a.atlas)
     for table in ("edges", "vertices", "triangles", "edge_bounds", "triangle_bounds"):
         atlas.db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
-    with HTTPServer(("127.0.0.1", 8186), Handler) as server:
+    share = start_share_server(os.environ.get("WATER_SHARE_DB", str(Path(a.atlas).with_name("shared-routes.sqlite"))), int(os.environ.get("WATER_SHARE_PORT", "8187")))
+    with HTTPServer(("127.0.0.1", int(os.environ.get("WATER_ROUTE_PORT", "8186"))), Handler) as server:
         server.atlas = atlas
         server.serve_forever()
 

@@ -18,3 +18,16 @@
 #about-dialog p{margin:5px 0 12px}
 #about-dialog footer{border-top:1px solid #e4eeec;padding-top:12px;font-size:13px}
 #about-dialog a{color:#075d66}
+
+#result:not([hidden]){display:flex;align-items:center;gap:6px}
+#share{margin-left:auto;flex:none;background:#f0f6f4;box-shadow:none}
+#share:hover{background:#d5efeb}
+#share[aria-busy=true]{opacity:.55}
+#locate{width:44px;height:44px;aspect-ratio:1;border-radius:50%}
+#locate svg,#share svg{display:block;flex:none}
+#share-toast{min-width:0;margin:6px 0 0;color:#075d66;font-size:13px}
+#share-toast:empty{margin:0}
+#link-dialog{width:min(28rem,calc(100% - 24px));max-height:calc(100dvh - 32px);padding:19px 21px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:white;box-shadow:0 12px 42px #12303d36}
+#link-dialog::backdrop{background:#102a35a0}
+#link-title{font-size:21px;margin:0}
+#share-link{width:100%;padding:10px;border:1px solid #709992;border-radius:8px;font:inherit}

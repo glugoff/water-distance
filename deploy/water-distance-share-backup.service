@@ -1,0 +1,16 @@
+[Unit]
+Description=Back up saved water-distance routes
+
+[Service]
+Type=oneshot
+User=waterdist
+Group=waterdist
+StateDirectory=water-distance-shares
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Nice=10
+ExecStart=/srv/water-distance/venv/bin/python -B /srv/water-distance/app-current/experiments/whole-basin/share_store.py /var/lib/water-distance-shares/routes.sqlite /var/lib/water-distance-shares/routes-backup.sqlite

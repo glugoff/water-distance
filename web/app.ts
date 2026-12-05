@@ -41,7 +41,7 @@ function point(k:Key,p:P){
  pins[k]=L.marker([p.lat,p.lng],{title:'Перетащи точку '+name,alt:'Точка '+name,draggable:true,autoPan:true,icon:L.divIcon({className:'div-point',html:'<span class="map-point '+k+'">'+name+'</span>',iconSize:[32,32],iconAnchor:[16,16]})}).addTo(map)
  pins[k].on('dragstart',()=>{
   dragState[k]='checking';
-  pending?.abort();pending=null;removeLine();result.hidden=true;warn('');
+  pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
   statusEl.textContent='Перетащи точку '+name;
  });
  pins[k].on('dragend',(event:any)=>void finishDrag(k,event.target));
@@ -76,7 +76,7 @@ async function finishDrag(k:Key,marker:any){
 
 }
 function clear(){
- pending?.abort();pending=null;removeLine();result.hidden=true;warn('');
+ pending?.abort();pending=null;resetSnapshot();removeLine();result.hidden=true;warn('');
  for(const k of ['a','b'] as const){if(pins[k])map.removeLayer(pins[k]);points[k]=null;delete pins[k]}
  dragState={};pick('a');statusEl.textContent=''
 }
@@ -84,7 +84,7 @@ async function route(fit=true,keepPins=false,snapNote=''){
  const {a,b}=points;if(!a||!b)return;
  if(Object.values(dragState).some(v=>v!=='ready')){removeLine();result.hidden=true;statusEl.textContent='Подвинь метку ближе к воде.';return}
  pending?.abort();const current=new AbortController();pending=current;
- removeLine();result.hidden=true;warn('');statusEl.textContent='Считаю маршрут по воде…';
+ resetSnapshot();removeLine();result.hidden=true;warn('');statusEl.textContent='Считаю маршрут по воде…';
  const args=new URLSearchParams({alat:a.lat.toFixed(6),alon:map.wrapLatLng(a).lng.toFixed(6),blat:b.lat.toFixed(6),blon:map.wrapLatLng(b).lng.toFixed(6)});
  try{
   const res=await fetchWhenReady('/api/route?'+args,current.signal,showBusy);const v=await res.json() as Result&{error?:string};
@@ -93,13 +93,9 @@ async function route(fit=true,keepPins=false,snapNote=''){
   const p=v.Route;
   if(!keepPins&&dragState.a!=='ready')point('a',{lat:p[0][0],lng:p[0][1]});
   if(!keepPins&&dragState.b!=='ready')point('b',{lat:p[p.length-1][0],lng:p[p.length-1][1]});
-  const outline=L.polyline(p,{color:'#fff',opacity:.93,weight:9,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
-  const stroke=L.polyline(p,{color:'#007d88',opacity:1,weight:5,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
-  line=L.featureGroup([outline,stroke]).addTo(map);
-  byId('distance').textContent=v.DistanceM>=1000?new Intl.NumberFormat('ru',{maximumFractionDigits:2}).format(v.DistanceM/1000)+' км':v.DistanceM+' м';
-  statusEl.textContent='';result.hidden=false;
+  drawSnapshot({route:p,a:[points.a!.lat,points.a!.lng],b:[points.b!.lat,points.b!.lng],distanceM:v.DistanceM,locks:v.Locks||[]});
   const moved:string[]=[];if(v.SnappedA>Math.max(12,v.GridM))moved.push('А: '+v.SnappedA+' м');if(v.SnappedB>Math.max(12,v.GridM))moved.push('Б: '+v.SnappedB+' м');const notes:string[]=[];if(snapNote)notes.push(snapNote);if(!keepPins&&moved.length)notes.push('Привязка к ближайшей воде: '+moved.join(', ')+'.');if(v.Locks?.length)notes.push('Через шлюз: '+v.Locks.join(', ')+'. Доступность не проверяется.');warn(notes.join(' '));
-  if(fit) map.fitBounds(line.getBounds(),{paddingTopLeft:[24,35],paddingBottomRight:[62,document.querySelector('.panel')!.clientHeight+60],maxZoom:16,animate:false});
+  if(fit)fitRoute();
  }catch(e){if(current.signal.aborted||pending!==current)return;statusEl.textContent=e instanceof Error?e.message:'Не удалось рассчитать маршрут.'}
  finally{if(pending===current)pending=null}
 }
@@ -118,3 +114,99 @@ byId('locate').onclick=()=>{
  warn('');navigator.geolocation.getCurrentPosition(p=>{map.setView([p.coords.latitude,p.coords.longitude],10,{animate:false})},
  ()=>warn('Местоположение не определилось. Можно двигать карту вручную.'),{enableHighAccuracy:false,timeout:6500,maximumAge:120000});
 };
+
+
+type Snapshot={route:[number,number][],a:[number,number],b:[number,number],distanceM:number,locks:string[]};
+const idPattern=/^[A-Za-z0-9_-]{16}$/;
+let snapshot:Snapshot|null=null, savedLink:string|null=null, sending=false;
+let toastTimer:number|undefined;
+function shareToast(message=''){
+ window.clearTimeout(toastTimer);
+ const el=byId('share-toast');
+ el.textContent=message;
+ if(message)toastTimer=window.setTimeout(()=>{el.textContent=''},4500);
+}
+function resetSnapshot(){
+ snapshot=null;savedLink=null;byId('share').hidden=true;shareToast();
+ if(location.hash.startsWith('#r='))history.replaceState(null,'',location.pathname+location.search);
+}
+function drawSnapshot(s:Snapshot){
+ const outline=L.polyline(s.route,{color:'#fff',opacity:.93,weight:9,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
+ const stroke=L.polyline(s.route,{color:'#007d88',opacity:1,weight:5,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
+ line=L.featureGroup([outline,stroke]).addTo(map);
+ byId('distance').textContent=s.distanceM>=1000?new Intl.NumberFormat('ru',{maximumFractionDigits:2}).format(s.distanceM/1000)+' км':s.distanceM+' м';
+ snapshot=s;
+ byId('share').hidden=false;
+ statusEl.textContent='';result.hidden=false;
+}
+function fitRoute(){
+ map.fitBounds(line.getBounds(),{paddingTopLeft:[24,35],paddingBottomRight:[62,document.querySelector('.panel')!.clientHeight+60],maxZoom:16,animate:false});
+}
+async function saveLink(s:Snapshot){
+ if(savedLink&&snapshot===s)return savedLink;
+ const res=await fetch('/api/shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s)});
+ const payload=await res.json() as {id?:string,code?:string};
+ if(!res.ok||!payload.id||!idPattern.test(payload.id)){
+  const messages:Record<string,string>={too_large:'Этот маршрут слишком длинный для ссылки.',store_full:'Хранилище ссылок заполнено.',save_busy:'Слишком много сохранений. Попробуй чуть позже.'};
+  throw new Error(messages[payload.code||'']||'Не удалось сохранить ссылку. Попробуй ещё раз.');
+ }
+ const url=new URL('/',location.origin);url.hash='r='+payload.id;
+ if(snapshot===s)savedLink=url.href;
+ return url.href;
+}
+const linkDialog=byId('link-dialog') as HTMLDialogElement;
+const linkField=byId('share-link') as HTMLInputElement;
+linkField.onclick=()=>linkField.select();
+linkDialog.addEventListener('close',()=>byId('share').focus({preventScroll:true}));
+async function copyShare(){
+ const s=snapshot;if(!s||sending)return;
+ sending=true;byId('share').setAttribute('aria-busy','true');
+ const link=saveLink(s);
+ // Start the clipboard operation in the click handler for browsers that
+ // require user activation even while the network response is pending.
+ let copied:Promise<boolean>;
+ if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
+  try{
+   const data=link.then(url=>{
+    if(snapshot!==s)throw new Error('Route changed');
+    return new Blob([url],{type:'text/plain'});
+   });
+   data.catch(()=>{}); // A permission denial can occur before data is consumed.
+   copied=navigator.clipboard.write([new ClipboardItem({'text/plain':data})]).then(()=>true,()=>false);
+  }catch{copied=Promise.resolve(false)}
+ }else{
+  copied=link.then(async url=>{
+   if(snapshot!==s||!navigator.clipboard?.writeText)return false;
+   await navigator.clipboard.writeText(url);return true;
+  }).catch(()=>false);
+ }
+ try{
+  const url=await link;
+  const didCopy=await copied;
+  if(snapshot!==s)return;
+  if(didCopy){shareToast('Ссылка скопирована');return}
+  linkField.value=url;
+  linkDialog.showModal();linkField.focus();linkField.select();
+ }catch(e){if(snapshot===s)shareToast(e instanceof Error?e.message:'Не удалось сохранить ссылку.')}
+ finally{sending=false;byId('share').removeAttribute('aria-busy')}
+}
+byId('share').onclick=()=>void copyShare();
+
+async function openShared(){
+ if(!location.hash.startsWith('#r='))return;
+ const id=location.hash.slice(3);
+ if(!idPattern.test(id)){statusEl.textContent='Некорректная ссылка на маршрут.';return}
+ const current=new AbortController();pending=current;statusEl.textContent='Открываю сохранённый маршрут…';
+ try{
+  const res=await fetch('/api/shared/'+id,{signal:current.signal});
+  if(!res.ok)throw new Error(res.status===404?'Сохранённый маршрут не найден.':'Не удалось открыть маршрут. Попробуй ещё раз.');
+  const s=await res.json() as Snapshot;
+  if(pending!==current)return;
+  point('a',{lat:s.a[0],lng:s.a[1]});point('b',{lat:s.b[0],lng:s.b[1]});pick('b');
+  drawSnapshot(s);savedLink=new URL('/#r='+id,location.origin).href;
+  if(s.locks.length)warn('Через шлюз: '+s.locks.join(', ')+'. Доступность не проверяется.');
+  fitRoute();
+ }catch(e){if(pending===current&&!current.signal.aborted)statusEl.textContent=e instanceof Error?e.message:'Не удалось открыть маршрут.'}
+ finally{if(pending===current)pending=null}
+}
+void openShared();

@@ -7,6 +7,9 @@ RequiresMountsFor=/srv/water-distance
 User=waterdist
 Group=waterdist
 WorkingDirectory=/srv/water-distance/app-current
+StateDirectory=water-distance-shares
+StateDirectoryMode=0700
+Environment=WATER_SHARE_DB=/var/lib/water-distance-shares/routes.sqlite
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
 Environment=WATER_ATLAS_NATIVE=/srv/water-distance/data-current

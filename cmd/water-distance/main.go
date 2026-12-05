@@ -117,7 +117,11 @@ func main() {
 	if s, e := os.Stat(*assets + "/index.html"); e != nil || !s.Mode().IsRegular() {
 		log.Fatal("built web assets missing")
 	}
-	srv := &http.Server{Addr: *address, Handler: handler(*assets, u), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 17 * time.Second, IdleTimeout: 25 * time.Second, MaxHeaderBytes: 8192}
+	shareURL, err := url.Parse(env("DISTANCE_SHARE_URL", "http://127.0.0.1:8187"))
+	if err != nil || shareURL.Hostname() != "127.0.0.1" || shareURL.Scheme != "http" || shareURL.User != nil {
+		log.Fatal("invalid local share backend URL")
+	}
+	srv := &http.Server{Addr: *address, Handler: withShares(handler(*assets, u), shareURL), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 17 * time.Second, IdleTimeout: 25 * time.Second, MaxHeaderBytes: 8192}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {

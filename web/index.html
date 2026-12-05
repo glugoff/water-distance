@@ -20,14 +20,15 @@
       <path d="M12 11v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
     </svg>
   </button>
-  <button type="button" id="locate" class="map-control" title="Центрировать карту на мой район" aria-label="Где я" hidden>⌖</button>
+  <button type="button" id="locate" class="map-control" title="Центрировать карту на мой район" aria-label="Где я" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
   <section class="panel" aria-label="Маршрут">
     <div class="tabs">
       <button type="button" id="pick-a" aria-pressed="true"><span class="letter a">А</span><span>Начало</span></button>
       <button type="button" id="pick-b" aria-pressed="false"><span class="letter b">Б</span><span>Конец</span></button>
       <button type="button" id="clear" title="Очистить маршрут">Сброс</button>
     </div>
-    <div id="result" role="status" hidden><strong id="distance"></strong><span> по воде</span></div>
+    <div id="result" role="status" hidden><strong id="distance"></strong><span> по воде</span><button type="button" id="share" class="map-control" title="Поделиться маршрутом" aria-label="Поделиться маршрутом" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 11 8-4m-8 6 8 4" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18" r="2.6" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
+    <p id="share-toast" role="status"></p>
     <p id="status" role="status" aria-live="polite"></p>
     <p id="notice" role="status" hidden></p>
   </section>
@@ -38,12 +39,21 @@
     </div>
     <p>Сервис прикидывает расстояние по рекам и водохранилищам.</p>
     <h2>Как пользоваться</h2>
-    <p>Поставь на карте точки А и Б. Сервис нарисует маршрут и покажет расстояние. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 300 м.</p>
+    <p>Поставь на карте точки А и Б. Сервис нарисует маршрут и покажет расстояние. Точки можно перетаскивать. Если метка рядом с водой, сервис попробует привязать её к воде в пределах 500 м.</p>
+    <h2>Как поделиться</h2>
+    <p>После расчёта нажми значок справа от расстояния. Ссылка скопируется в буфер обмена. По ней любой сможет открыть эту линию и километраж без пересчёта. Сам по себе расчёт не сохраняется.</p>
     <h2>Где работает</h2>
     <p>Для расчёта подготовлены бассейны Волги и Камы: основные русла, притоки и водохранилища. Карта видна по всему миру, но за пределами атласа расчёт не гарантирован. Внутри атласа тоже возможны пробелы в данных.</p>
     <h2>Что означает расстояние</h2>
     <p>Это приблизительный километраж по данным <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, не лоция. Сервис не проверяет глубину и проходимость плотин или шлюзов.</p>
     <footer>Версия <strong>__VERSION__</strong> · <a href="https://github.com/glugoff/water-distance/blob/main/CHANGELOG.md">Что изменилось</a></footer>
+  </dialog>
+  <dialog id="link-dialog" aria-labelledby="link-title">
+    <div class="about-heading"><h2 id="link-title">Ссылка на маршрут</h2>
+      <form method="dialog"><button type="submit" class="about-close" aria-label="Закрыть">×</button></form>
+    </div>
+    <p>Браузер не дал скопировать ссылку автоматически. Скопируй её из поля.</p>
+    <input id="share-link" type="url" aria-label="Ссылка на маршрут" spellcheck="false" readonly>
   </dialog>
   <noscript>Для отображения карты нужен JavaScript.</noscript>
 </main>
