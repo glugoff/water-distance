@@ -80,6 +80,10 @@ try{
    assert.equal(await run("document.querySelector('#status').textContent"),'');
    assert.equal(await run("document.querySelector('#share').hidden"),true);
    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
+   const panelWidth=()=>run("document.querySelector('.panel').getBoundingClientRect().width");
+   const idleWidth=await panelWidth();
+   assert.ok(idleWidth<=235,'idle panel tightly fits visible buttons: '+idleWidth);
+   assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-document.querySelector('#pick-b').getBoundingClientRect().right<=16"),'no surplus to the right of the buttons');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
    assert.equal(await run("document.querySelector('#about').getBoundingClientRect().bottom <= document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
@@ -98,9 +102,12 @@ try{
    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
    await run("finishDrag('a',pins.a)");
    assert.equal(await run("notice.hidden && notice.textContent==='' && points.a.lat!==55.778"),true,'snap moves A quietly');
+   assert.equal(await panelWidth(),idleWidth,'instructions wrap without widening the panel');
    await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});window.routeDone=route();true");
    await until('!result.hidden && line?.getLayers().length===2');
    assert.equal(await run("document.querySelector('#clear').hidden"),false);
+   assert.ok(await panelWidth()>idleWidth+30,'finished panel expands to fit Reset and Share');
+   assert.equal(await run("document.querySelector('.panel').getBoundingClientRect().right<=innerWidth && document.querySelector('#share').getBoundingClientRect().right<=document.querySelector('.panel').getBoundingClientRect().right"),true);
    assert.equal(await run("notice.hidden && notice.textContent===''") ,true,'no successful snap notice');
    assert.match(await run("document.querySelector('#distance').textContent"),/км| м$/);
    assert.equal(await run("document.querySelector('#status').textContent"),'','no source or grid subtitle after successful route');
@@ -131,6 +138,7 @@ try{
    }
    await tap('#clear',mobile);
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
+   assert.equal(await panelWidth(),idleWidth,'panel shrinks again after Reset');
    if(!process.env.UI_URL){
     await run("point('a',{lat:0,lng:0});point('b',{lat:0,lng:1});window.nativeFetch=window.fetch;window.fetch=()=>new Promise(resolve=>window.failRoute=()=>resolve(new Response(JSON.stringify({error:'Нет водного пути'}),{status:422})));window.badRoute=route();true");
     assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none','reset hidden while route is running');

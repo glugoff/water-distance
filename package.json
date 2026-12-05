@@ -1,6 +1,6 @@
 {
  "name":"water-distance",
- "version":"0.4.1",
+ "version":"0.4.2",
  "private":true,
  "scripts":{"build":"node build.cjs"},
  "dependencies":{"leaflet":"1.9.4"},
