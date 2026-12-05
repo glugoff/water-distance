@@ -27,10 +27,8 @@ try {
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot $n) -Destination (Join-Path $app 'deploy')
  }
  $archive=Join-Path $dest "water-distance-$Version-linux-amd64.tar.gz"
- & tar.exe -czf $archive -C $app .
+ & python.exe -B (Join-Path $PSScriptRoot 'data_manifest.py') pack-app $app $archive
  if($LASTEXITCODE){throw 'Release archive creation failed'}
- $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()
- [IO.File]::WriteAllText($archive+'.sha256',($hash+'  '+(Split-Path -Leaf $archive)+[char]10))
  & python.exe -B (Join-Path $PSScriptRoot 'data_manifest.py') pack (Join-Path $root '.tools\whole-basin') (Join-Path $dest 'data')
  if($LASTEXITCODE){throw 'Data package creation failed'}
  Get-ChildItem $dest -File -Recurse | Where-Object {$_.Name -match '\.tar\.gz$'}|Select-Object Name,Length

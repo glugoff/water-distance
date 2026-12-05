@@ -68,11 +68,26 @@ def verify(path,engine):
     tmp.replace(stamp)
     print('verified',manifest['id'],flush=True)
 
+def pack_app(source,out):
+    def posix(member):
+        if not (member.isfile() or member.isdir()):
+            raise ValueError('unexpected member: '+member.name)
+        member.uid=0;member.gid=0;member.uname='root';member.gname='root'
+        member.mode=0o755 if member.isdir() or member.name.startswith('bin/') else 0o644
+        return member
+    with tarfile.open(out,'w:gz',compresslevel=3) as tar:
+        for path in sorted(source.iterdir()):
+            tar.add(path,arcname=path.name,filter=posix)
+    out.with_suffix(out.suffix+'.sha256').write_bytes((digest(out)+'  '+out.name+'\n').encode('ascii'))
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     sub=p.add_subparsers(dest='action',required=True)
     a=sub.add_parser('pack');a.add_argument('work',type=Path);a.add_argument('out',type=Path)
+    a=sub.add_parser('pack-app');a.add_argument('source',type=Path);a.add_argument('out',type=Path)
     a=sub.add_parser('verify');a.add_argument('data',type=Path);a.add_argument('engine',type=Path)
     s=p.parse_args()
     if s.action=='pack':pack(s.work,s.out)
+    elif s.action=='pack-app':pack_app(s.source,s.out)
     else:verify(s.data,s.engine)
