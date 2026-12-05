@@ -132,7 +132,7 @@ try{
    await tap('#trip-settings',mobile);
    await until("tripDialog.open && tripButton.getAttribute('aria-expanded')==='true'");
    assert.equal(await run("(()=>{const r=tripDialog.getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
-   assert.equal(await run("fuelRate.disabled && speed.disabled && byId('trip-summary').hidden"),true);
+   assert.equal(await run("fuelRate.disabled && fuelRate.placeholder==='Например, 30' && fuelRate.value==='' && speed.disabled && byId('trip-summary').hidden"),true);
    assert.equal(await run("(()=>{const b=tripDialog.querySelector('.about-close').getBoundingClientRect();const s=tripDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'close icon is centered');
    for(const [id,toggle] of [['#trip-fuel-rate','#trip-fuel-on'],['#trip-speed','#trip-time-on']]){
     assert.equal(await run("(()=>{const f=document.querySelector("+JSON.stringify(id)+");const r=f.getBoundingClientRect();const style=getComputedStyle(f);return style.pointerEvents==='none'&&style.caretColor==='rgba(0, 0, 0, 0)'&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==f})()"),true,'disabled input has no visible caret or hit target');
