@@ -96,6 +96,25 @@ try{
    assert.ok(await run("document.querySelector('.panel').getBoundingClientRect().right-document.querySelector('#pick-b').getBoundingClientRect().right<=16"),'no surplus to the right of the buttons');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
+   const rightControls=await run(`['#about','#trip-settings','.leaflet-control-zoom-in','.leaflet-control-zoom-out','#locate'].map(sel=>{
+    const button=document.querySelector(sel), r=button.getBoundingClientRect(), face=getComputedStyle(button,'::before');
+    const hits=document.elementFromPoint(r.left+1,r.top+1)?.closest(sel)===button &&
+     document.elementFromPoint(r.right-1,r.bottom-1)?.closest(sel)===button;
+    return {sel,width:r.width,height:r.height,faceWidth:face.width,faceHeight:face.height,top:r.top,bottom:r.bottom,right:r.right,hits};
+   })`);
+   if(mobile){
+    for(const c of rightControls){
+     assert.deepEqual([c.width,c.height,c.faceWidth,c.faceHeight,c.hits],[44,44,'36px','36px',true],'small visible face; whole button is tappable: '+c.sel);
+     assert.equal(c.right,rightControls[0].right,'right controls line up');
+    }
+    for(let i=1;i<rightControls.length;i++){
+     const gap=rightControls[i].top-rightControls[i-1].bottom;
+     assert.ok(gap>=0&&gap<=3,'touch targets do not overlap and have minimal gaps');
+    }
+   }else{
+    assert.deepEqual(rightControls.map(c=>[c.width,c.height]),[[44,44],[44,44],[40,39],[40,39],[44,44]],'desktop control sizes stay the same');
+    assert.ok(rightControls.every(c=>c.faceWidth==='auto'),'mobile coating is not used on desktop');
+   }
    assert.equal(await run("document.querySelector('#about').getBoundingClientRect().bottom <= document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
    assert.equal(await run("document.querySelector('.leaflet-control-attribution a[href*=openstreetmap]')!==null"),true);
    assert.equal(await run("(async()=>{const r=await fetch(document.querySelector('link[rel=icon]').href);return r.ok&&r.headers.get('content-type').includes('image/svg+xml')})()"),true);

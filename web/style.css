@@ -59,3 +59,27 @@
 .trip-actions{display:flex;justify-content:flex-end;margin-top:12px}
 #trip-ok{min-height:44px;min-width:76px;padding:8px 18px;border-radius:9px;background:#075d66;color:#fff;font-weight:600}
 #trip-ok:hover{background:#064d55}
+
+/* Paint a smaller button inside the full-size touch target on phone screens. */
+@media (hover:none) and (pointer:coarse) and (max-width:600px), (hover:none) and (pointer:coarse) and (max-height:480px){
+ .leaflet-top.leaflet-right{--map-touch-size:44px;--map-face-inset:4px}
+ .leaflet-top.leaflet-right .leaflet-control{margin-top:3px;margin-right:6px}
+ .leaflet-top.leaflet-right .leaflet-control:first-child{margin-top:6px}
+ .leaflet-top.leaflet-right .leaflet-control-zoom{border:0;border-radius:0;box-shadow:none;background:transparent}
+ .leaflet-top.leaflet-right .map-control-holder .map-control,
+ .leaflet-top.leaflet-right .leaflet-control-zoom a{
+  position:relative;isolation:isolate;width:var(--map-touch-size)!important;height:var(--map-touch-size)!important;
+  padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;touch-action:manipulation
+ }
+ .leaflet-top.leaflet-right .leaflet-control-zoom a{line-height:var(--map-touch-size)!important;font-size:20px}
+ .leaflet-top.leaflet-right .map-control-holder .map-control::before,
+ .leaflet-top.leaflet-right .leaflet-control-zoom a::before{
+  content:"";box-sizing:border-box;position:absolute;inset:var(--map-face-inset);z-index:-1;pointer-events:none;
+  border:1px solid #e4eeec;border-radius:8px;background:#fff;box-shadow:0 2px 8px #12303d24
+ }
+ .leaflet-top.leaflet-right #locate{border-radius:0}
+ .leaflet-top.leaflet-right #locate::before{border-radius:50%}
+ .leaflet-top.leaflet-right .map-control-holder svg{width:20px;height:20px}
+ .leaflet-top.leaflet-right #trip-settings[data-active=true]::before{background:#d5efeb;border-color:#80c5bd}
+ .leaflet-top.leaflet-right .leaflet-control-zoom a.leaflet-disabled::before{background:#f4f4f4}
+}
