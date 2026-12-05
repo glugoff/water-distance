@@ -92,12 +92,29 @@ try{
    await tap('#about',mobile);
    assert.equal(await run("document.querySelector('#about-dialog').open && !points.a && !points.b"),true);
    const help=await run("document.querySelector('#about-dialog').innerText");
-   for(const term of ['Как пользоваться','Волги и Камы','500 м','не лоция',version,'Что изменилось'])assert.ok(help.includes(term),term);
+   for(const term of ['Как пользоваться','Волги и Камы','500 м','Топливо и время в пути','не лоция',version,'Что изменилось'])assert.ok(help.includes(term),term);
    assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
    if(mobile) await tap('.about-close',mobile);
    else for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await until("!document.querySelector('#about-dialog').open && document.activeElement.id==='about'");
+   assert.equal(await run("byId('about').getBoundingClientRect().bottom<=tripButton.getBoundingClientRect().top && tripButton.getBoundingClientRect().bottom<=document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
+
    const zoom=await run('map.getZoom()');await tap('.leaflet-control-zoom-in',mobile);await until('map.getZoom()==='+String(zoom+1));
+   await tap('#trip-settings',mobile);
+   await until("tripDialog.open && tripButton.getAttribute('aria-expanded')==='true'");
+   assert.equal(await run("(()=>{const r=tripDialog.getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
+   assert.equal(await run("fuelRate.disabled && speed.disabled && byId('trip-summary').hidden"),true);
+   await tap('#trip-fuel-on',mobile);
+   assert.equal(await run("tripButton.dataset.active==='true' && !fuelRate.disabled && byId('trip-summary').hidden"),true);
+   await tap('#trip-time-on',mobile);
+   const input=(id,value)=>run("(()=>{const el=byId("+JSON.stringify(id)+");el.value="+JSON.stringify(value)+";el.dispatchEvent(new Event('input'));return true})()");
+   await input('trip-fuel-rate','12,5');
+   await input('trip-speed','0');
+   assert.equal(await run("speed.getAttribute('aria-invalid')==='true' && !byId('trip-hint').hidden"),true);
+   await input('trip-speed','12');
+   await tap('#trip-dialog .about-close',mobile);
+   await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && document.activeElement===tripButton");
+   assert.equal(await run("byId('trip-summary').hidden"),true,'nothing to estimate before routing');
    await run("point('a',{lat:55.778,lng:49.103});true");
    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
    await run("finishDrag('a',pins.a)");
@@ -111,6 +128,28 @@ try{
    assert.equal(await run("notice.hidden && notice.textContent===''") ,true,'no successful snap notice');
    assert.match(await run("document.querySelector('#distance').textContent"),/км| м$/);
    assert.equal(await run("document.querySelector('#status').textContent"),'','no source or grid subtitle after successful route');
+
+
+   const withEstimatesWidth=await panelWidth();
+   assert.equal(await run("!byId('trip-summary').hidden && !byId('trip-fuel-row').hidden && !byId('trip-time-row').hidden"),true);
+   const meters=await run('snapshot.distanceM');
+   const fuel=meters/1000*12.5/100;
+   const expectedFuel=fuel>0&&fuel<.01?'< 0,01 л':new Intl.NumberFormat('ru',{maximumFractionDigits:2}).format(fuel)+' л';
+   const minutes=meters/1000/12*60;
+   const rounded=Math.round(minutes), hours=Math.floor(rounded/60), remainder=rounded%60;
+   const expectedTime=minutes>0&&minutes<1?'< 1 мин':hours?new Intl.NumberFormat('ru').format(hours)+' ч'+(remainder?' '+remainder+' мин':''):rounded+' мин';
+   assert.equal(await run("byId('trip-fuel-value').textContent"),expectedFuel);
+   assert.equal(await run("byId('trip-time-value').textContent"),expectedTime);
+   if(!process.env.UI_URL){assert.equal(expectedFuel,'0,33 л');assert.equal(expectedTime,'13 мин')}
+   const countBeforeTripSettings=routeGets;
+   await tap('#trip-settings',mobile);
+   await tap('#trip-fuel-on',mobile);
+   assert.equal(await run("byId('trip-fuel-row').hidden && !byId('trip-time-row').hidden && tripButton.dataset.active==='true'"),true);
+   await tap('#trip-dialog .about-close',mobile);
+   await tap('#trip-reset',mobile);
+   assert.equal(await run("!fuelOn.checked && !timeOn.checked && byId('trip-summary').hidden && tripButton.dataset.active==='false' && !result.hidden && snapshot!==null"),true);
+   assert.equal(await panelWidth(),withEstimatesWidth,'trip estimates do not widen the panel');
+   assert.equal(routeGets,countBeforeTripSettings,'editing estimates does not recalculate the route');
 
    if(process.env.UI_SHARE==='1'){
     const shape=await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])");
@@ -147,7 +186,7 @@ try{
     assert.equal(await run("document.querySelector('#status').textContent"),'Нет водного пути');
     await run("window.fetch=window.nativeFetch;clear();true");
    }
-   console.log(width+'x'+height+': info, close/focus, zoom, favicon, route and reset OK');
+   console.log(width+'x'+height+': info, close/focus, zoom, favicon, route, trip estimates and reset OK');
   }
  }finally{sock.close()}
 }finally{

@@ -23,6 +23,7 @@ const aboutButton=byId('about');
 aboutButton.onclick=()=>aboutDialog.showModal();
 aboutDialog.addEventListener('close',()=>aboutButton.focus({preventScroll:true}));
 mapButton('about');
+mapButton('trip-settings');
 L.control.zoom({position:'topright',zoomInTitle:'Приблизить',zoomOutTitle:'Отдалить'}).addTo(map);
 mapButton('locate');
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,keepBuffer:4,updateWhenIdle:true,updateWhenZooming:false,className:'route-basemap',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
@@ -119,6 +120,49 @@ type Snapshot={route:[number,number][],a:[number,number],b:[number,number],dista
 const idPattern=/^[A-Za-z0-9_-]{16}$/;
 let snapshot:Snapshot|null=null, savedLink:string|null=null, sending=false;
 let toastTimer:number|undefined;
+
+const tripButton=byId('trip-settings'), tripDialog=byId('trip-dialog') as HTMLDialogElement;
+const fuelOn=byId('trip-fuel-on') as HTMLInputElement, timeOn=byId('trip-time-on') as HTMLInputElement;
+const fuelRate=byId('trip-fuel-rate') as HTMLInputElement, speed=byId('trip-speed') as HTMLInputElement;
+const tripNumber=new Intl.NumberFormat('ru',{maximumFractionDigits:2});
+function positiveDecimal(raw:string){
+ const value=raw.trim().replace(',','.');
+ if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value))return null;
+ const n=Number(value);
+ return n>0&&Number.isFinite(n)?n:null;
+}
+function updateTrip(){
+ const fuel=fuelOn.checked?positiveDecimal(fuelRate.value):null;
+ const velocity=timeOn.checked?positiveDecimal(speed.value):null;
+ fuelRate.disabled=!fuelOn.checked;speed.disabled=!timeOn.checked;
+ tripButton.dataset.active=String(fuelOn.checked||timeOn.checked);
+ for(const [input,enabled,value] of [[fuelRate,fuelOn.checked,fuel],[speed,timeOn.checked,velocity]] as const){
+  if(enabled&&value===null&&input.value.trim())input.setAttribute('aria-invalid','true');
+  else input.removeAttribute('aria-invalid');
+ }
+ const hint=byId('trip-hint');
+ hint.hidden=!(fuelOn.checked&&fuel===null||timeOn.checked&&velocity===null);
+ hint.textContent=hint.hidden?'':'Введи число больше нуля.';
+ const km=snapshot?snapshot.distanceM/1000:null;
+ const liters=km!==null&&fuel!==null?km*fuel/100:null;
+ const minutes=km!==null&&velocity!==null?km/velocity*60:null;
+ const fuelRow=byId('trip-fuel-row'), timeRow=byId('trip-time-row');
+ fuelRow.hidden=liters===null||!Number.isFinite(liters);
+ timeRow.hidden=minutes===null||!Number.isFinite(minutes)||minutes>Number.MAX_SAFE_INTEGER;
+ if(liters!==null&&!fuelRow.hidden)byId('trip-fuel-value').textContent=liters>0&&liters<0.01?'< 0,01 л':tripNumber.format(liters)+' л';
+ if(minutes!==null&&!timeRow.hidden){
+  const total=Math.round(minutes), hours=Math.floor(total/60), rest=total%60;
+  byId('trip-time-value').textContent=minutes>0&&minutes<1?'< 1 мин':hours?tripNumber.format(hours)+' ч'+(rest?' '+rest+' мин':''):total+' мин';
+ }
+ byId('trip-summary').hidden=fuelRow.hidden&&timeRow.hidden;
+}
+tripButton.onclick=()=>{tripDialog.showModal();tripButton.setAttribute('aria-expanded','true')};
+tripDialog.addEventListener('close',()=>{tripButton.setAttribute('aria-expanded','false');tripButton.focus({preventScroll:true})});
+for(const checkbox of [fuelOn,timeOn])checkbox.addEventListener('change',updateTrip);
+for(const field of [fuelRate,speed])field.addEventListener('input',updateTrip);
+byId('trip-reset').onclick=()=>{fuelOn.checked=false;timeOn.checked=false;updateTrip();tripButton.focus({preventScroll:true})};
+updateTrip();
+
 function shareToast(message=''){
  window.clearTimeout(toastTimer);
  const el=byId('share-toast');
@@ -126,7 +170,7 @@ function shareToast(message=''){
  if(message)toastTimer=window.setTimeout(()=>{el.textContent=''},4500);
 }
 function resetSnapshot(){
- snapshot=null;savedLink=null;byId('share').hidden=true;clearButton.hidden=true;shareToast();
+ snapshot=null;savedLink=null;byId('share').hidden=true;clearButton.hidden=true;shareToast();updateTrip();
  if(location.hash.startsWith('#r='))history.replaceState(null,'',location.pathname+location.search);
 }
 function drawSnapshot(s:Snapshot){
@@ -134,7 +178,7 @@ function drawSnapshot(s:Snapshot){
  const stroke=L.polyline(s.route,{color:'#007d88',opacity:1,weight:5,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
  line=L.featureGroup([outline,stroke]).addTo(map);
  byId('distance').textContent=s.distanceM>=1000?new Intl.NumberFormat('ru',{maximumFractionDigits:2}).format(s.distanceM/1000)+' км':s.distanceM+' м';
- snapshot=s;
+ snapshot=s;updateTrip();
  byId('share').hidden=false;clearButton.hidden=false;
  statusEl.textContent='';result.hidden=false;
 }
