@@ -2,6 +2,7 @@ import hashlib
 import http.client
 import json
 from threading import Thread
+from datetime import timedelta
 import unittest
 from urllib.parse import urlencode
 from stats_dashboard import Server, connect, today
@@ -18,6 +19,9 @@ class DashboardTest(unittest.TestCase):
             with Server(("127.0.0.1",0),None,"https://example.test",salt,digest) as s:
                 def run():
                     s.db=connect(db_path)
+                    old=str(today()-timedelta(days=210))
+                    with s.db:
+                        s.db.executemany("INSERT INTO aggregate VALUES(?,?,?,?)",[(old,"views","",7),(old,"no_connected_path","20,35",4)])
                     try: s.serve_forever()
                     finally: s.db.close()
                 worker=Thread(target=run)
@@ -54,6 +58,14 @@ class DashboardTest(unittest.TestCase):
                         self.assertIn("55…56°, 49…50°",body)
                         self.assertEqual(r["Cache-Control"],"no-store")
                         self.assertEqual(r["Referrer-Policy"],"same-origin")
+                        self.assertIn("<svg class=\"plot\"",body)
+                        self.assertNotIn("<strong>7</strong><span>Открытия карты",body)
+                    code,body,_=call("GET","/stats?days=all",headers=auth)
+                    self.assertEqual(code,200)
+                    self.assertIn("<strong>7</strong><span>Открытия карты",body)
+                    self.assertIn("По месяцам",body)
+                    self.assertIn("последние 180 дней",body)
+                    self.assertNotIn("20…21°",body)
                     for _ in range(5):
                         self.assertEqual(call("POST","/stats",urlencode({"password":"wrong"}),login)[0],401)
                     self.assertEqual(call("POST","/stats",urlencode({"password":password}),login)[0],429)
