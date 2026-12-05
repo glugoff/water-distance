@@ -1,0 +1,14 @@
+.tools/
+.gocache/
+node_modules/
+web/dist/
+*.exe
+*.log
+
+.release/
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite-*
+*.osm.pbf
+.env

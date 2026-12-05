@@ -1,0 +1,30 @@
+[Unit]
+Description=Water Distance route engine
+After=network.target
+RequiresMountsFor=/srv/water-distance
+
+[Service]
+User=waterdist
+Group=waterdist
+WorkingDirectory=/srv/water-distance/app-current
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=WATER_ATLAS_NATIVE=/srv/water-distance/data-current
+Environment=WATER_ATLAS_SMOOTH=1
+Environment=WATER_ATLAS_VISIBILITY=/srv/water-distance/data-current/visibility.sqlite
+ExecStart=/srv/water-distance/venv/bin/python -B experiments/whole-basin/atlas_http.py /srv/water-distance/data-current/atlas.sqlite
+Restart=on-failure
+RestartSec=5s
+Nice=5
+CPUWeight=50
+MemoryHigh=260M
+MemoryMax=300M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

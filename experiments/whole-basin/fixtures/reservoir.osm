@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="water-distance-fixture">
+ <node id="1" lat="55.000" lon="49.000"/><node id="2" lat="55.000" lon="49.020"/><node id="3" lat="55.020" lon="49.020"/><node id="4" lat="55.020" lon="49.000"/>
+ <node id="5" lat="55.006" lon="48.996"/><node id="6" lat="55.006" lon="49.006"/>
+ <node id="7" lat="55.014" lon="49.024"/><node id="8" lat="55.014" lon="49.014"/>
+ <node id="9" lat="55.006" lon="48.991"/>
+ <node id="10" lat="55.025" lon="49.011"/><node id="11" lat="55.031" lon="49.011"/>
+ <way id="50"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/><tag k="natural" v="water"/><tag k="water" v="reservoir"/><tag k="name" v="Sample reservoir"/></way>
+ <way id="51"><nd ref="5"/><nd ref="6"/><tag k="waterway" v="stream"/><tag k="name" v="West creek"/></way>
+ <way id="52"><nd ref="7"/><nd ref="8"/><tag k="waterway" v="stream"/><tag k="name" v="East creek"/></way>
+ <way id="53"><nd ref="9"/><nd ref="5"/><tag k="waterway" v="stream"/><tag k="name" v="West feeder"/></way>
+ <way id="54"><nd ref="10"/><nd ref="11"/><tag k="waterway" v="dam"/></way>
+</osm>

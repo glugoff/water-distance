@@ -1,0 +1,5 @@
+# Activate only after a domain has been pointed here and the trial has passed.
+water.example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:8086
+}

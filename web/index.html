@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>По воде — измеритель расстояния</title><link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="style.css">
+<script defer src="leaflet/leaflet.js"></script><script defer src="app.js"></script></head>
+<body><main><div id="map" aria-label="Карта для выбора начала и конца водного маршрута"></div>
+<header class="brand"><span class="brand-icon" aria-hidden="true">≈</span><div><h1>По воде</h1><span>Измеритель расстояния</span></div></header>
+<button type="button" id="locate" class="locate" title="Центрировать карту на моём районе" aria-label="Где я">◎</button>
+<section class="panel" aria-label="Маршрут"><div class="tabs">
+<button type="button" id="pick-a" aria-pressed="true"><span class="letter a">А</span><span>Начало</span></button>
+<button type="button" id="pick-b" aria-pressed="false"><span class="letter b">Б</span><span>Конец</span></button>
+<button type="button" id="clear" title="Очистить маршрут">Сбросить</button></div>
+<div id="result" hidden><strong id="distance"></strong><span> по воде</span></div>
+<p id="status" role="status" aria-live="polite">Выбери точку А на воде</p>
+<p id="notice" role="status" hidden></p><p class="fine">Точки можно перетаскивать. Оценка по данным OSM, не для навигации.</p></section>
+<noscript>Для отображения карты нужен JavaScript.</noscript></main></body></html>

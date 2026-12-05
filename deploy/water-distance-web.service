@@ -1,0 +1,23 @@
+[Unit]
+Description=Water Distance web gateway
+Wants=water-distance-router.service
+After=water-distance-router.service
+RequiresMountsFor=/srv/water-distance
+
+[Service]
+User=waterdist
+Group=waterdist
+WorkingDirectory=/srv/water-distance/app-current
+ExecStart=/srv/water-distance/app-current/bin/water-distance -web web/dist -listen 127.0.0.1:8086
+Restart=on-failure
+RestartSec=5s
+MemoryMax=48M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
