@@ -31,3 +31,4 @@
 #link-dialog::backdrop{background:#102a35a0}
 #link-title{font-size:21px;margin:0}
 #share-link{width:100%;padding:10px;border:1px solid #709992;border-radius:8px;font:inherit}
+.tabs #clear[hidden]{display:none}

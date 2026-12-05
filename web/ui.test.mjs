@@ -13,9 +13,12 @@ let pageURL=process.env.UI_URL;
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'};
 const testServer=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
+ if(pathname==='/api/snap'){
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({Lat:55.779,Lon:49.103,DistanceM:453,Found:true,LimitM:500}));return;
+ }
  if(pathname==='/api/route'){
   res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({
-   Route:[[55.7865763,48.9850545],[55.7865178,49.0273284]],DistanceM:2640,Source:'Водный атлас OSM',GridM:0,SnappedA:0,SnappedB:0
+   Route:[[55.7865763,48.9850545],[55.7865178,49.0273284]],DistanceM:2640,Source:'Водный атлас OSM',GridM:0,SnappedA:316,SnappedB:25
   }));return;
  }
  const staticPath=pathname==='/'?'index.html':pathname.slice(1);
@@ -76,6 +79,7 @@ try{
    assert.equal(await run("document.querySelector('.brand,.fine')===null"),true);
    assert.equal(await run("document.querySelector('#status').textContent"),'');
    assert.equal(await run("document.querySelector('#share').hidden"),true);
+   assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
    assert.equal(await run("document.querySelector('#locate').getBoundingClientRect().width===document.querySelector('#locate').getBoundingClientRect().height"),true);
    assert.equal(await run("document.body.scrollWidth <= innerWidth"),true);
    assert.equal(await run("document.querySelector('#about').getBoundingClientRect().bottom <= document.querySelector('.leaflet-control-zoom-in').getBoundingClientRect().top"),true);
@@ -90,8 +94,14 @@ try{
    else for(const type of ['keyDown','keyUp'])await rpc('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
    await until("!document.querySelector('#about-dialog').open && document.activeElement.id==='about'");
    const zoom=await run('map.getZoom()');await tap('.leaflet-control-zoom-in',mobile);await until('map.getZoom()==='+String(zoom+1));
-   await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});route()");
+   await run("point('a',{lat:55.778,lng:49.103});true");
+   assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none');
+   await run("finishDrag('a',pins.a)");
+   assert.equal(await run("notice.hidden && notice.textContent==='' && points.a.lat!==55.778"),true,'snap moves A quietly');
+   await run("point('a',{lat:55.7865763,lng:48.9850545});point('b',{lat:55.7865178,lng:49.0273284});window.routeDone=route();true");
    await until('!result.hidden && line?.getLayers().length===2');
+   assert.equal(await run("document.querySelector('#clear').hidden"),false);
+   assert.equal(await run("notice.hidden && notice.textContent===''") ,true,'no successful snap notice');
    assert.match(await run("document.querySelector('#distance').textContent"),/км| м$/);
    assert.equal(await run("document.querySelector('#status').textContent"),'','no source or grid subtitle after successful route');
 
@@ -120,7 +130,15 @@ try{
     await until("!document.querySelector('#link-dialog').open");
    }
    await tap('#clear',mobile);
-   assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && location.hash==='' "),true);
+   assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);
+   if(!process.env.UI_URL){
+    await run("point('a',{lat:0,lng:0});point('b',{lat:0,lng:1});window.nativeFetch=window.fetch;window.fetch=()=>new Promise(resolve=>window.failRoute=()=>resolve(new Response(JSON.stringify({error:'Нет водного пути'}),{status:422})));window.badRoute=route();true");
+    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none','reset hidden while route is running');
+    await run("window.failRoute();window.badRoute");
+    assert.equal(await run("getComputedStyle(document.querySelector('#clear')).display"),'none','reset hidden after failed route');
+    assert.equal(await run("document.querySelector('#status').textContent"),'Нет водного пути');
+    await run("window.fetch=window.nativeFetch;clear();true");
+   }
    console.log(width+'x'+height+': info, close/focus, zoom, favicon, route and reset OK');
   }
  }finally{sock.close()}
