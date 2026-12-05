@@ -180,6 +180,14 @@ tripDialog.addEventListener('close',()=>{if(tripDialog.open)return;resetTripDraf
 for(const {toggle,input} of Object.values(tripFields)){
  toggle.addEventListener('change',()=>reviewTripDraft());
  input.addEventListener('input',()=>reviewTripDraft());
+ input.closest('label')!.addEventListener('click',event=>{
+  if(toggle.checked)return;
+  // While disabled, the input passes taps through to its label.
+  event.preventDefault();
+  toggle.checked=true;
+  reviewTripDraft();
+  input.focus();
+ });
 }
 byId('trip-apply').addEventListener('submit',event=>{
  const invalid=reviewTripDraft(true);

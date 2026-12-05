@@ -134,10 +134,13 @@ try{
    assert.equal(await run("(()=>{const r=tripDialog.getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
    assert.equal(await run("fuelRate.disabled && speed.disabled && byId('trip-summary').hidden"),true);
    assert.equal(await run("(()=>{const b=tripDialog.querySelector('.about-close').getBoundingClientRect();const s=tripDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'close icon is centered');
-   for(const id of ['#trip-fuel-rate','#trip-speed']){
+   for(const [id,toggle] of [['#trip-fuel-rate','#trip-fuel-on'],['#trip-speed','#trip-time-on']]){
     assert.equal(await run("(()=>{const f=document.querySelector("+JSON.stringify(id)+");const r=f.getBoundingClientRect();const style=getComputedStyle(f);return style.pointerEvents==='none'&&style.caretColor==='rgba(0, 0, 0, 0)'&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==f})()"),true,'disabled input has no visible caret or hit target');
     await tap(id,mobile);
-    assert.equal(await run("document.activeElement!==fuelRate && document.activeElement!==speed"),true,'tapping disabled fields cannot focus them');
+    await until("document.activeElement===document.querySelector("+JSON.stringify(id)+") && document.querySelector("+JSON.stringify(toggle)+").checked");
+    assert.equal(await run("tripButton.dataset.active==='false' && tripLinkParams().toString()===''"),true,'tap only enables the draft');
+    await tap(toggle,mobile);
+    assert.equal(await run("document.querySelector("+JSON.stringify(id)+").disabled && !document.querySelector("+JSON.stringify(toggle)+").checked"),true,'checkbox can turn off the setting again');
    }
    await tap('#trip-dialog .about-close',mobile);
    await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false' && document.activeElement===tripButton");
