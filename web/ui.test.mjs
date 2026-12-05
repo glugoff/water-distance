@@ -212,8 +212,9 @@ try{
     const el=byId(id), style=getComputedStyle(el), box=el.getBoundingClientRect();
     return {size:parseFloat(style.fontSize),weight:Number(style.fontWeight),visible:box.width>0&&box.right<=innerWidth};
    })`);
-   assert.ok(typography.every(t=>t.visible&&t.size===typography[0].size&&t.size>=24),'all results are equally large and fit the screen');
-   assert.ok(typography.slice(0,3).every(t=>t.weight===500)&&typography.slice(3).every(t=>t.weight>=700),'only doubled values are bold');
+   const screenNumberSize=mobile?Math.max(24,Math.min(width*.066,30)):26;
+   assert.ok(typography.every(t=>t.visible&&Math.abs(t.size-screenNumberSize)<.02),'result sizes match, with a smaller desktop size and unchanged mobile sizes');
+   assert.ok(typography.every(t=>t.weight===500),'regular and doubled values have the same weight');
    assert.equal(await run("byId('distance').textContent"),baseDistance);
    assert.equal(await run("document.body.scrollWidth <= innerWidth && byId('share').getBoundingClientRect().right<=innerWidth"),true);
    await tap('#trip-settings',mobile);
