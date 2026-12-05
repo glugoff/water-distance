@@ -174,7 +174,7 @@ function tripDuration(minutes:number){
 function showTripDouble(id:string,value:string|null){
  const el=byId(id);
  el.hidden=value===null;
- el.textContent=value===null?'':'×2: '+value;
+ el.textContent=value===null?'':'×2 = '+value;
 }
 function updateTrip(){
  const fuel=appliedTrip.fuel.enabled?positiveDecimal(appliedTrip.fuel.value):null;

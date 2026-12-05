@@ -196,7 +196,7 @@ try{
    const m2=Math.round(minutes*2), h2=Math.floor(m2/60), r2=m2%60;
    const expectedTime2=minutes*2>0&&minutes*2<1?'< 1 мин':h2?number.format(h2)+' ч'+(r2?' '+r2+' мин':''):m2+' мин';
    const doubles=()=>run("['distance-double','trip-fuel-double','trip-time-double'].map(id=>byId(id).hidden?null:byId(id).textContent)");
-   const expectedDoubles=[expectedDistance2,expectedFuel2,expectedTime2].map(value=>'×2: '+value);
+   const expectedDoubles=[expectedDistance2,expectedFuel2,expectedTime2].map(value=>'×2 = '+value);
    await tap('#trip-settings',mobile);
    await tap('#trip-double',mobile);
    assert.deepEqual(await doubles(),[null,null,null],'doubling is not applied until OK');
