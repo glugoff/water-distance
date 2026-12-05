@@ -172,7 +172,8 @@ try{
    assert.ok(await panelWidth()>idleWidth+30,'finished panel expands to fit Reset and Share');
    assert.equal(await run("document.querySelector('.panel').getBoundingClientRect().right<=innerWidth && document.querySelector('#share').getBoundingClientRect().right<=document.querySelector('.panel').getBoundingClientRect().right"),true);
    assert.equal(await run("notice.hidden && notice.textContent===''") ,true,'no successful snap notice');
-   assert.match(await run("document.querySelector('#distance').textContent"),/км| м$/);
+   assert.match(await run("document.querySelector('#distance').textContent"),/(км| м)$/);
+   assert.equal(await run("!result.textContent.includes('по воде') && byId('distance-double').hidden"),true);
    assert.equal(await run("document.querySelector('#status').textContent"),'','no source or grid subtitle after successful route');
 
 
@@ -188,6 +189,31 @@ try{
    assert.equal(await run("byId('trip-time-value').textContent"),expectedTime);
    if(!process.env.UI_URL){assert.equal(expectedFuel,'0,33 л');assert.equal(expectedTime,'13 мин')}
    const countBeforeTripSettings=routeGets;
+   const baseDistance=await run("byId('distance').textContent");
+   const number=new Intl.NumberFormat('ru',{maximumFractionDigits:2});
+   const expectedDistance2=meters*2>=1000?number.format(meters*2/1000)+' км':meters*2+' м';
+   const expectedFuel2=fuel*2>0&&fuel*2<.01?'< 0,01 л':number.format(fuel*2)+' л';
+   const m2=Math.round(minutes*2), h2=Math.floor(m2/60), r2=m2%60;
+   const expectedTime2=minutes*2>0&&minutes*2<1?'< 1 мин':h2?number.format(h2)+' ч'+(r2?' '+r2+' мин':''):m2+' мин';
+   const doubles=()=>run("['distance-double','trip-fuel-double','trip-time-double'].map(id=>byId(id).hidden?null:byId(id).textContent)");
+   const expectedDoubles=[expectedDistance2,expectedFuel2,expectedTime2].map(value=>'×2: '+value);
+   await tap('#trip-settings',mobile);
+   await tap('#trip-double',mobile);
+   assert.deepEqual(await doubles(),[null,null,null],'doubling is not applied until OK');
+   await tap('#trip-dialog .about-close',mobile);
+   await until("!tripDialog.open && tripButton.getAttribute('aria-expanded')==='false'");
+   assert.equal(await run("!tripDouble.checked"),true,'closing cancels the draft checkbox');
+   await tap('#trip-settings',mobile);
+   await tap('#trip-double',mobile);
+   await tap('#trip-ok',mobile);
+   await until("!tripDialog.open && !byId('distance-double').hidden");
+   assert.deepEqual(await doubles(),expectedDoubles);
+   assert.equal(await run("byId('distance').textContent"),baseDistance);
+   assert.equal(await run("document.body.scrollWidth <= innerWidth && byId('share').getBoundingClientRect().right<=innerWidth"),true);
+   await tap('#trip-settings',mobile);
+   await tap('#trip-double',mobile);
+   await tap('#trip-ok',mobile);
+   await until("!tripDialog.open && byId('distance-double').hidden");
    await tap('#trip-settings',mobile);
    await input('trip-fuel-rate','50');
    await tap('#trip-time-on',mobile);
@@ -233,8 +259,13 @@ try{
     await tap('#trip-settings',mobile);
     await tap('#trip-time-on',mobile);
     await tap('#trip-ok',mobile);
+    const base=await copy();
+    assert.equal(base,legacy+'&fuel=12.5&speed=12');
+    await tap('#trip-settings',mobile);
+    await tap('#trip-double',mobile);
+    await tap('#trip-ok',mobile);
     const shared=await copy();
-    assert.equal(shared,legacy+'&fuel=12.5&speed=12');
+    assert.equal(shared,base+'&double=1');
     sharedGets=0;routeGets=0;
     // A new navigation with no cookies and a cold JS context must load the same snapshot.
     await rpc('Network.clearBrowserCookies');
@@ -245,6 +276,7 @@ try{
     assert.equal(await run("JSON.stringify([snapshot.route,snapshot.a,snapshot.b,snapshot.distanceM])"),shape);
     assert.equal(sharedGets,1,'route loaded by its published ID');
     assert.equal(routeGets,0,'shared routes must not be recomputed');
+    assert.deepEqual(await doubles(),expectedDoubles,'shared link restores ×2 and all values');
     assert.equal(await run("fuelOn.checked && timeOn.checked && fuelRate.value==='12,5' && speed.value==='12' && tripButton.dataset.active==='true'"),true);
     assert.equal(await run("byId('trip-fuel-value').textContent"),expectedFuel);
     assert.equal(await run("byId('trip-time-value').textContent"),expectedTime);
@@ -261,9 +293,10 @@ try{
     assert.equal(await run("!fuelOn.checked && !timeOn.checked && byId('trip-summary').hidden"),true,'old links still open without settings');
     await rpc('Page.navigate',{url:'about:blank'});
     await until("location.href==='about:blank'");
-    await rpc('Page.navigate',{url:legacy+'&fuel=-1&speed=12'});
-    await until('location.hash.endsWith("&speed=12") && typeof snapshot !== "undefined" && snapshot!==null');
+    await rpc('Page.navigate',{url:legacy+'&fuel=-1&speed=12&double=1'});
+    await until('location.hash.endsWith("&double=1") && typeof snapshot !== "undefined" && snapshot!==null');
     assert.equal(await run("!fuelOn.checked && timeOn.checked && byId('trip-fuel-row').hidden && !byId('trip-time-row').hidden"),true,'invalid settings are ignored independently');
+    assert.deepEqual(await doubles(),[expectedDoubles[0],null,expectedDoubles[2]]);
    }
    await tap('#clear',mobile);
    assert.equal(await run("!points.a && !points.b && result.hidden && document.querySelector('#share').hidden && document.querySelector('#clear').hidden && location.hash==='' "),true);

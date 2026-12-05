@@ -124,6 +124,8 @@ let toastTimer:number|undefined;
 const tripButton=byId('trip-settings'), tripDialog=byId('trip-dialog') as HTMLDialogElement;
 const fuelOn=byId('trip-fuel-on') as HTMLInputElement, timeOn=byId('trip-time-on') as HTMLInputElement;
 const fuelRate=byId('trip-fuel-rate') as HTMLInputElement, speed=byId('trip-speed') as HTMLInputElement;
+const tripDouble=byId('trip-double') as HTMLInputElement;
+let appliedDouble=false;
 const tripKeys=['fuel','speed'] as const;
 const tripFields={fuel:{toggle:fuelOn,input:fuelRate},speed:{toggle:timeOn,input:speed}};
 type TripPreferences=Record<typeof tripKeys[number],{enabled:boolean,value:string}>;
@@ -151,6 +153,7 @@ function reviewTripDraft(submitting=false){
  return invalid;
 }
 function resetTripDraft(){
+ tripDouble.checked=appliedDouble;
  for(const key of tripKeys){
   const {toggle,input}=tripFields[key];
   toggle.checked=appliedTrip[key].enabled;
@@ -158,21 +161,36 @@ function resetTripDraft(){
  }
  reviewTripDraft();
 }
+function tripDistance(meters:number){
+ return meters>=1000?tripNumber.format(meters/1000)+' км':meters+' м';
+}
+function tripLiters(liters:number){
+ return liters>0&&liters<0.01?'< 0,01 л':tripNumber.format(liters)+' л';
+}
+function tripDuration(minutes:number){
+ const total=Math.round(minutes), hours=Math.floor(total/60), rest=total%60;
+ return minutes>0&&minutes<1?'< 1 мин':hours?tripNumber.format(hours)+' ч'+(rest?' '+rest+' мин':''):total+' мин';
+}
+function showTripDouble(id:string,value:string|null){
+ const el=byId(id);
+ el.hidden=value===null;
+ el.textContent=value===null?'':'×2: '+value;
+}
 function updateTrip(){
  const fuel=appliedTrip.fuel.enabled?positiveDecimal(appliedTrip.fuel.value):null;
  const velocity=appliedTrip.speed.enabled?positiveDecimal(appliedTrip.speed.value):null;
- tripButton.dataset.active=String(appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
+ tripButton.dataset.active=String(appliedDouble||appliedTrip.fuel.enabled||appliedTrip.speed.enabled);
+ showTripDouble('distance-double',appliedDouble&&snapshot?tripDistance(snapshot.distanceM*2):null);
  const km=snapshot?snapshot.distanceM/1000:null;
  const liters=km!==null&&fuel!==null?km*fuel/100:null;
  const minutes=km!==null&&velocity!==null?km/velocity*60:null;
  const fuelRow=byId('trip-fuel-row'), timeRow=byId('trip-time-row');
  fuelRow.hidden=liters===null||!Number.isFinite(liters);
  timeRow.hidden=minutes===null||!Number.isFinite(minutes)||minutes>Number.MAX_SAFE_INTEGER;
- if(liters!==null&&!fuelRow.hidden)byId('trip-fuel-value').textContent=liters>0&&liters<0.01?'< 0,01 л':tripNumber.format(liters)+' л';
- if(minutes!==null&&!timeRow.hidden){
-  const total=Math.round(minutes), hours=Math.floor(total/60), rest=total%60;
-  byId('trip-time-value').textContent=minutes>0&&minutes<1?'< 1 мин':hours?tripNumber.format(hours)+' ч'+(rest?' '+rest+' мин':''):total+' мин';
- }
+ if(liters!==null&&!fuelRow.hidden)byId('trip-fuel-value').textContent=tripLiters(liters);
+ if(minutes!==null&&!timeRow.hidden)byId('trip-time-value').textContent=tripDuration(minutes);
+ showTripDouble('trip-fuel-double',appliedDouble&&liters!==null&&Number.isFinite(liters*2)?tripLiters(liters*2):null);
+ showTripDouble('trip-time-double',appliedDouble&&minutes!==null&&minutes*2<=Number.MAX_SAFE_INTEGER?tripDuration(minutes*2):null);
  byId('trip-summary').hidden=fuelRow.hidden&&timeRow.hidden;
 }
 tripButton.onclick=()=>{resetTripDraft();tripDialog.showModal();tripButton.setAttribute('aria-expanded','true')};
@@ -196,9 +214,11 @@ byId('trip-apply').addEventListener('submit',event=>{
   const {toggle,input}=tripFields[key];
   appliedTrip[key]={enabled:toggle.checked,value:input.value.trim()};
  }
+ appliedDouble=tripDouble.checked;
  updateTrip();
 });
 byId('trip-reset').onclick=()=>{
+ appliedDouble=false;
  for(const key of tripKeys)appliedTrip[key].enabled=false;
  resetTripDraft();updateTrip();tripButton.focus({preventScroll:true});
 };
@@ -218,7 +238,7 @@ function drawSnapshot(s:Snapshot){
  const outline=L.polyline(s.route,{color:'#fff',opacity:.93,weight:9,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
  const stroke=L.polyline(s.route,{color:'#007d88',opacity:1,weight:5,interactive:false,smoothFactor:0,lineJoin:'round',lineCap:'round'});
  line=L.featureGroup([outline,stroke]).addTo(map);
- byId('distance').textContent=s.distanceM>=1000?new Intl.NumberFormat('ru',{maximumFractionDigits:2}).format(s.distanceM/1000)+' км':s.distanceM+' м';
+ byId('distance').textContent=tripDistance(s.distanceM);
  snapshot=s;updateTrip();
  byId('share').hidden=false;clearButton.hidden=false;
  statusEl.textContent='';result.hidden=false;
@@ -248,9 +268,11 @@ function tripLinkParams(){
   const {enabled,value}=appliedTrip[key];
   if(enabled&&positiveDecimal(value)!==null)params.set(key,value.replace(',','.'));
  }
+ if(appliedDouble)params.set('double','1');
  return params;
 }
 function restoreTripParams(params:URLSearchParams){
+ appliedDouble=params.get('double')==='1';
  for(const key of tripKeys){
   const value=params.get(key)??'';
   const enabled=positiveDecimal(value)!==null;
