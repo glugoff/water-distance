@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -23,6 +24,8 @@ func errJSON(w http.ResponseWriter, status int, code, message string) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "error": message})
 }
+
+var versionedAsset = regexp.MustCompile(`^/(app-v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?\.js|style-v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?\.css)$`)
 
 func handler(assetDir string, backend *url.URL) http.Handler {
 	p := httputil.NewSingleHostReverseProxy(backend)
@@ -60,19 +63,22 @@ func handler(assetDir string, backend *url.URL) http.Handler {
 				}
 			}
 			p.ServeHTTP(w, r)
-		case "/", "/index.html", "/app.js", "/style.css":
-			if r.Method != http.MethodGet && r.Method != http.MethodHead {
-				w.Header().Set("Allow", "GET, HEAD")
-				w.WriteHeader(405)
+		default:
+			versioned := versionedAsset.MatchString(r.URL.Path)
+			if versioned || r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/app.js" || r.URL.Path == "/style.css" || r.URL.Path == "/favicon.svg" {
+				if r.Method != http.MethodGet && r.Method != http.MethodHead {
+					w.Header().Set("Allow", "GET, HEAD")
+					w.WriteHeader(405)
+					return
+				}
+				path := strings.TrimPrefix(r.URL.Path, "/")
+				if path == "" {
+					path = "index.html"
+				}
+				w.Header().Set("Cache-Control", "no-cache")
+				http.ServeFile(w, r, assetDir+"/"+path)
 				return
 			}
-			path := strings.TrimPrefix(r.URL.Path, "/")
-			if path == "" {
-				path = "index.html"
-			}
-			w.Header().Set("Cache-Control", "no-cache")
-			http.ServeFile(w, r, assetDir+"/"+path)
-		default:
 			if strings.HasPrefix(r.URL.Path, "/leaflet/") && !strings.Contains(r.URL.Path, "..") {
 				if r.Method != http.MethodGet && r.Method != http.MethodHead {
 					w.Header().Set("Allow", "GET, HEAD")

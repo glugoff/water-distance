@@ -55,3 +55,30 @@ func TestGateway(t *testing.T) {
 		t.Fatal(code)
 	}
 }
+
+func TestFrontendAssets(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"index.html", "app-v0.3.1.js", "style-v0.3.1.css", "favicon.svg", ".env", "map.bin"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("fixture"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u, _ := url.Parse("http://127.0.0.1")
+	h := handler(root, u)
+	for _, tc := range []struct {
+		method, path string
+		status       int
+	}{
+		{"GET", "/app-v0.3.1.js", 200}, {"GET", "/style-v0.3.1.css", 200}, {"HEAD", "/favicon.svg", 200},
+		{"POST", "/app-v0.3.1.js", 405}, {"GET", "/app-v0.3.2.js", 404}, {"GET", "/map.bin", 404}, {"GET", "/.env", 404}, {"GET", "/app-v0.3.1.js/..", 404},
+	} {
+		r := httptest.NewRecorder()
+		h.ServeHTTP(r, httptest.NewRequest(tc.method, tc.path, nil))
+		if r.Code != tc.status {
+			t.Errorf("%s %s: got %d want %d", tc.method, tc.path, r.Code, tc.status)
+		}
+		if tc.path == "/favicon.svg" && r.Header().Get("Content-Type") != "image/svg+xml" {
+			t.Errorf("favicon MIME type: %s", r.Header().Get("Content-Type"))
+		}
+	}
+}
