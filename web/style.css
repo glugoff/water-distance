@@ -51,7 +51,7 @@
 #trip-dialog{width:min(24rem,calc(100% - 24px));max-height:calc(100% - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:16px 18px;border:1px solid #e4eeec;border-radius:17px;color:#172e35;background:#fff;box-shadow:0 12px 42px #12303d36;overscroll-behavior:contain}
 #trip-dialog::backdrop{background:#102a35a0}
 #trip-title{margin:0;font-size:21px}
-#trip-dialog .about-close{display:grid;place-items:center;padding:0}
+:is(#about-dialog,#trip-dialog) .about-close{display:grid;place-items:center;padding:0}
 .trip-toggle{display:flex;align-items:center;gap:9px;min-height:44px;font-weight:600;cursor:pointer}
 .trip-toggle input{width:18px;height:18px;margin:0;accent-color:#075d66}
 .trip-field{display:grid;gap:5px;margin:0 0 8px;font-size:13px}

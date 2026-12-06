@@ -121,6 +121,9 @@ try{
    await tap('#about',mobile);
    assert.equal(await run("document.querySelector('#about-dialog').open && !points.a && !points.b"),true);
    const help=await run("document.querySelector('#about-dialog').innerText");
+   const tripHelp=await run("Array.from(aboutDialog.querySelectorAll('h2')).find(h=>h.textContent==='Топливо и время в пути').nextElementSibling.innerText");
+   assert.ok(tripHelp.length<180&&!tripHelp.includes('«ОК»')&&!tripHelp.includes('Крестик'),'help only explains trip calculations');
+   assert.equal(await run("(()=>{const b=aboutDialog.querySelector('.about-close').getBoundingClientRect(),s=aboutDialog.querySelector('.about-close svg').getBoundingClientRect();return Math.abs(b.x+b.width/2-s.x-s.width/2)<.5&&Math.abs(b.y+b.height/2-s.y-s.height/2)<.5})()"),true,'info close icon is centered');
    for(const term of ['Как пользоваться','Волги и Камы','500 м','Топливо и время в пути','не лоция',version,'Что изменилось'])assert.ok(help.includes(term),term);
    assert.equal(await run("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"),true);
    if(mobile) await tap('.about-close',mobile);
@@ -212,7 +215,8 @@ try{
     const el=byId(id), style=getComputedStyle(el), box=el.getBoundingClientRect();
     return {size:parseFloat(style.fontSize),weight:Number(style.fontWeight),visible:box.width>0&&box.right<=innerWidth};
    })`);
-   const screenNumberSize=mobile?Math.max(24,Math.min(width*.066,30)):26;
+   const usesMouseSizing=await run("matchMedia('(hover:hover) and (pointer:fine)').matches");
+   const screenNumberSize=usesMouseSizing?26:Math.max(24,Math.min(width*.066,30));
    assert.ok(typography.every(t=>t.visible&&Math.abs(t.size-screenNumberSize)<.02),'result sizes match, with a smaller desktop size and unchanged mobile sizes');
    assert.ok(typography.every(t=>t.weight===500),'regular and doubled values have the same weight');
    assert.equal(await run("byId('distance').textContent"),baseDistance);
